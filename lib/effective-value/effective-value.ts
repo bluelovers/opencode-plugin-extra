@@ -124,9 +124,12 @@ export function effectiveTopLevelKey<K extends keyof IConfigInfo>(
 	entries: readonly IConfigEntry[],
 	key: K,
 ): IConfigInfo[K] | undefined {
-	return entries.findLast(
-		(entry): entry is IConfigDocument => entry.type === "document" && entry.info[key] !== undefined,
-	)?.info[key]
+	for (let i = entries.length - 1; i >= 0; i--)
+	{
+		const entry = entries[i]
+		if (entry.type === "document" && entry.info[key] !== undefined) return entry.info[key]
+	}
+	return undefined
 }
 
 /** 依序解析多個頂層 key，回傳與輸入同鍵的結果 (Effective Top-Level Values) */

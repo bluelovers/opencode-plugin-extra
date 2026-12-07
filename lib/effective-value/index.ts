@@ -188,7 +188,7 @@ export default Plugin.define({
 					 * 全域設定低於專案設定，與核心的載入序一致。
 					 */
 					const globalDirectory =
-						process.env.OPENCODE_CONFIG_DIR ?? path.join(os.homedir(), ".config", "opencode")
+						process.env["OPENCODE_CONFIG_DIR"] ?? path.join(os.homedir(), ".config", "opencode")
 					const projectDirectory = ctx.location.directory
 					const directories =
 						globalDirectory === projectDirectory ? [projectDirectory] : [globalDirectory, projectDirectory]
