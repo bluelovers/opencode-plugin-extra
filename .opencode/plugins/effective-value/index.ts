@@ -1,3 +1,3 @@
 
-import '../../../lib/effective-value/index';
+export { default } from '../../../lib/effective-value/index';
 
