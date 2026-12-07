@@ -148,7 +148,7 @@ export default Plugin.define({
 					"Report effective configuration values: top-level keys (last defined document wins), " +
 					"policy evaluation order (earliest loaded first), and the permission verdict for an action. " +
 					"Reads only the project and global opencode.json(c) documents.",
-				options: { codemode: false },
+				options: { codemode: true },
 				input: {
 					type: "object",
 					properties: {

@@ -445,7 +445,7 @@ export default Plugin.define({
 				name: "myglob",
 				description:
 					'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
-				options: { permission: GLOB_ACTION, codemode: false },
+				options: { permission: GLOB_ACTION, codemode: true },
 				input: {
 					type: "object",
 					properties: {
