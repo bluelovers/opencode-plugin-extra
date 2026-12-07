@@ -16,9 +16,10 @@ import {
 	effectivePermission,
 	effectivePolicies,
 	effectiveTopLevelKeys,
-	normalizePermissionRules,
+	formatPermissionVerdict,
+	readPermissionLayers,
 } from "./effective-value.js"
-import type { IConfigEntry, IConfigInfo, IPermissionLayers, IPermissionRule } from "./effective-value.js"
+import type { IConfigEntry, IConfigInfo, IPermissionLayers } from "./effective-value.js"
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
@@ -76,10 +77,6 @@ interface IConfigCollection
 	readonly sources: readonly string[]
 	readonly notes: readonly string[]
 }
-
-/** 將未知值收斂為物件，供防禦性取值使用 */
-const asRecord = (value: unknown): Record<string, unknown> =>
-	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
 
 /** 定位目錄內的設定檔：同目錄內候選名稱愈後愈優先，與核心的更新路徑一致 */
 const findConfigFile = async (directory: string): Promise<string | undefined> =>
@@ -199,49 +196,19 @@ export default Plugin.define({
 					const policies = effectivePolicies(collection.entries)
 					const notes = [...collection.notes]
 
-					/** 讀取 agent 層規則：不可讀時回傳 undefined，改以設定文件的規則頂替 */
-					const readAgentRules = async (): Promise<IPermissionRule[] | undefined> =>
-					{
-						try
-						{
-							const listed = await ctx.agent.list() as unknown
-							const list = Array.isArray(listed) ? listed : asRecord(listed)["agents"]
-							const target = input.agent ?? String(context.agent)
-							const current = Array.isArray(list)
-								? list.find((item) => asRecord(item)["id"] === target)
-								: undefined
-							if (!current) return undefined
-							return normalizePermissionRules(asRecord(current)["permissions"])
-						} catch
-						{
-							return undefined
-						}
-					}
-
-					/** 讀取 session 層規則：不可讀時省略該層，只損失求值精度 */
-					const readSessionRules = async (): Promise<IPermissionRule[] | undefined> =>
-					{
-						try
-						{
-							const session = await ctx.session.get({ sessionID: context.sessionID })
-							return normalizePermissionRules(asRecord(session)["permissions"])
-						} catch
-						{
-							return undefined
-						}
-					}
-
-					const agentRules = await readAgentRules()
-					const sessionRules = await readSessionRules()
-
 					/**
+					 * 匯整目前可讀的權限層 (Permission Layers)：
 					 * 伺服器已把設定文件的 `permissions` 併入 agent 規則，
-					 * 因此 agent 可讀時不再重複疊加，避免同一批規則出現兩次。
+					 * 因此 agent 層可讀時不再重複疊加設定層，避免同一批規則出現兩次。
 					 */
-					const layers: IPermissionLayers = agentRules
-						? { agent: agentRules, ...(sessionRules ? { session: sessionRules } : {}) }
-						: { config: configured, ...(sessionRules ? { session: sessionRules } : {}) }
-					if (agentRules) notes.push("configured permissions are already merged into the agent rules")
+					const readable = await readPermissionLayers(
+						() => ctx.agent.list(),
+						input.agent ?? String(context.agent),
+						() => ctx.session.get({ sessionID: context.sessionID }),
+					)
+					const layers: IPermissionLayers =
+						readable.agent !== undefined ? readable : { ...readable, config: configured }
+					if (readable.agent !== undefined) notes.push("configured permissions are already merged into the agent rules")
 
 					notes.push('saved "Allow always" rules are not readable from the plugin API; they only settle ask')
 					notes.push(
@@ -254,20 +221,15 @@ export default Plugin.define({
 						return { key, value: value === undefined ? "undefined" : JSON.stringify(value) }
 					})
 
-					let permissionEffect = "none"
-					let permission: { resource: string; effect: string; rule: string; layer: string }[] = []
-					if (input.action)
-					{
-						const resources = input.resources ?? ["*"]
-						const evaluation = effectivePermission(layers, input.action, resources)
-						permissionEffect = evaluation.effect
-						permission = evaluation.verdicts.map((verdict) => ({
-							resource: verdict.resource,
-							effect: verdict.effect,
-							rule: verdict.rule ? JSON.stringify(verdict.rule) : "",
-							layer: verdict.layer ?? "default",
-						}))
-					}
+					const resources = input.resources ?? ["*"]
+					const evaluation = input.action ? effectivePermission(layers, input.action, resources) : undefined
+					const permissionEffect = evaluation?.effect ?? "none"
+					const permission = (evaluation?.verdicts ?? []).map((verdict) => ({
+						resource: verdict.resource,
+						effect: verdict.effect,
+						rule: verdict.rule ? JSON.stringify(verdict.rule) : "",
+						layer: verdict.layer ?? "default",
+					}))
 
 					const lines: string[] = []
 					lines.push(`Effective configuration from ${collection.entries.length} document(s).`)
@@ -288,14 +250,13 @@ export default Plugin.define({
 					lines.push(`policy items in evaluation order (earliest loaded first, ${policies.length}):`)
 					lines.push(policies.length === 0 ? "  (none)" : `  ${JSON.stringify(policies)}`)
 
-					if (input.action)
+					if (evaluation)
 					{
 						lines.push("")
 						lines.push(`permission for action "${input.action}":`)
-						lines.push(`  resources: ${JSON.stringify(input.resources ?? ["*"])}`)
+						lines.push(`  resources: ${JSON.stringify(resources)}`)
 						lines.push(`  effect: ${permissionEffect}`)
-						for (const verdict of permission)
-							lines.push(`  ${verdict.resource} -> ${verdict.effect} (${verdict.layer}) ${verdict.rule}`)
+						for (const verdict of evaluation.verdicts) lines.push(`  ${formatPermissionVerdict(verdict)}`)
 					}
 
 					lines.push("")

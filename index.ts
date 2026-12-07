@@ -12,14 +12,13 @@ import { Schema } from "effect"
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import {
+	asRecord,
 	effectivePermission,
+	formatPermissionVerdict,
 	normalizePermissionRules,
+	readPermissionLayers,
 } from "./lib/effective-value/effective-value.js"
-import type {
-	IPermissionLayers,
-	IPermissionRule,
-	IPermissionVerdict,
-} from "./lib/effective-value/effective-value.js"
+import type { IPermissionRule } from "./lib/effective-value/effective-value.js"
 
 /** 權限動作 (Permission Action)：沿用內建 glob 的 action，使規則集完全共用 */
 const GLOB_ACTION = "glob"
@@ -107,10 +106,6 @@ interface IPermissionContext
 	readonly agent: Agent.ID
 }
 
-/** 將未知值收斂為物件，供拒絕訊息的防禦性取值使用 */
-const asRecord = (value: unknown): Record<string, unknown> =>
-	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
-
 /** 只有 `Tool.Error` 可改寫為帶規則說明的拒絕；純拒絕 (Plain Rejection) 必須原樣上拋以結束 step */
 const isToolError = (value: unknown): value is Tool.Error => asRecord(value)["_tag"] === "Tool.Error"
 
@@ -192,11 +187,6 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
 	return resources.some((resource) => matcher.test(resource))
 }
 
-/** 將單一資源的求值結果排成一行，標出所屬層 (Layer) 與命中規則 (Matched Rule) */
-const formatVerdict = (verdict: IPermissionVerdict): string =>
-	`${verdict.resource} -> ${verdict.effect} (${verdict.layer ?? "default"})` +
-	(verdict.rule ? ` ${JSON.stringify(verdict.rule)}` : "")
-
 /**
  * 展開大括號樣式 (Brace Expansion) 為多個樣式；
  * 括號不成對時視為無效樣式，避免模型把無效 pattern 誤判為「無符合檔案」。
@@ -264,6 +254,13 @@ const compileGlob = (pattern: string): readonly RegExp[] =>
 }
 
 /**
+ * 將路徑轉為相對 base 的正斜線形式 (Posix Relative Path)：
+ * 樣式比對與輸出共用同一套路徑正規化，避免平台分隔符差異各自處理。
+ */
+const toPosixRelative = (base: string, target: string): string =>
+	path.relative(base, target).split(path.sep).join("/")
+
+/**
  * 以深度優先 (Depth-First) 走訪目錄並收集符合樣式的絕對路徑：
  * `hidden` 為 false 時略過點開頭 (Dotfile) 項目，
  * 無權讀取的子目錄僅略過該分支，不中斷整次搜尋。
@@ -301,7 +298,7 @@ const walk = async (
 			if (!hidden && entry.name.startsWith(".")) continue
 
 			const absolute = path.join(directory, entry.name)
-			const relative = path.relative(root, absolute).split(path.sep).join("/")
+			const relative = toPosixRelative(root, absolute)
 
 			if (!entry.isDirectory() && matchers.some((matcher) => matcher.test(relative)))
 			{
@@ -347,43 +344,6 @@ export default Plugin.define({
 		})
 
 		/**
-		 * 匯整目前可讀的權限層 (Permission Layers)：
-		 * agent 層與 session 層皆可能承載 deny / ask 規則，
-		 * 任一來源不可讀時僅損失說明精度，不影響授權判定。
-		 */
-		const readPermissionLayers = async (sessionID: Session.ID, agent: Agent.ID): Promise<IPermissionLayers> =>
-		{
-			let agentRules: IPermissionRule[] | undefined
-			let sessionRules: IPermissionRule[] | undefined
-
-			try
-			{
-				const agents = (await ctx.agent.list()) as unknown
-				const list = Array.isArray(agents) ? agents : asRecord(agents)["agents"]
-				const current = Array.isArray(list)
-					? list.find((item) => asRecord(item)["id"] === String(agent))
-					: undefined
-				agentRules = normalizePermissionRules(asRecord(current)["permissions"])
-			} catch
-			{
-				/** agent 規則不可讀時該層缺席，求值交由 session 層與預設效果接手 */
-			}
-
-			try
-			{
-				sessionRules = normalizePermissionRules(asRecord(await ctx.session.get({ sessionID }))["permissions"])
-			} catch
-			{
-				/** session 規則不可讀時該層缺席，求值端會以「未命中」回報 */
-			}
-
-			return {
-				...(agentRules ? { agent: agentRules } : {}),
-				...(sessionRules ? { session: sessionRules } : {}),
-			}
-		}
-
-		/**
 		 * 將權限拒絕轉為指出命中規則的 `Tool.Error`：
 		 *
 		 * 1. 拒絕錯誤自帶的 `rules` 優先採用，並再以本次資源收斂出真正命中的那一條；
@@ -414,7 +374,11 @@ export default Plugin.define({
 			 * 因此生效值 (Effective Value) 與其所屬層可直接併入拒絕說明；
 			 * 規則收斂仍以拒絕錯誤自帶的規則優先，其次才是本地比對與求值命中。
 			 */
-			const layers = await readPermissionLayers(context.sessionID, context.agent)
+			const layers = await readPermissionLayers(
+				() => ctx.agent.list(),
+				String(context.agent),
+				() => ctx.session.get({ sessionID: context.sessionID }),
+			)
 			const visible = [...(layers.agent ?? []), ...(layers.session ?? [])]
 			const evaluation = effectivePermission(layers, action, resources)
 			const verdictRules = evaluation.verdicts.flatMap((verdict) => (verdict.rule ? [verdict.rule] : []))
@@ -448,7 +412,7 @@ export default Plugin.define({
 			}
 
 			lines.push(`effective: ${evaluation.effect}`)
-			for (const verdict of evaluation.verdicts) lines.push(`verdict: ${formatVerdict(verdict)}`)
+			for (const verdict of evaluation.verdicts) lines.push(`verdict: ${formatPermissionVerdict(verdict)}`)
 
 			const reason = evidence.reason ?? (trigger === EnumRejectionTrigger.DENY ? evidence.message : undefined)
 			if (reason) lines.push(`reason: ${reason}`)
@@ -576,7 +540,7 @@ export default Plugin.define({
 
 					return {
 						output: sorted.map((absolute) => ({
-							path: path.relative(ctx.location.directory, absolute).split(path.sep).join("/"),
+							path: toPosixRelative(ctx.location.directory, absolute),
 						})),
 						content: lines.join("\n"),
 						metadata: { count: sorted.length, truncated: walked.truncated },

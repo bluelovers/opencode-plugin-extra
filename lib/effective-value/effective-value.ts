@@ -10,7 +10,8 @@
 export type IPermissionEffect = "allow" | "ask" | "deny"
 
 /** 權限規則 (Permission Rule)：與核心的 `Permission.Rule` 結構等價 */
-export interface IPermissionRule {
+export interface IPermissionRule
+{
 	/** 規則套用的動作 (Action)；萬用字元樣式允許 `*` */
 	readonly action: string
 	/** 規則比對的資源樣式 (Resource Pattern)；`*` 可跨越任意分隔字元 */
@@ -20,7 +21,8 @@ export interface IPermissionRule {
 }
 
 /** 設定文件的內容 (Config Info)：頂層欄位以索引屬性承接，求值方式由各欄位自行決定 */
-export interface IConfigInfo {
+export interface IConfigInfo
+{
 	/** 工具權限規則 (Tool Permission Rules)，依載入序疊加 */
 	readonly permissions?: IPermissionRule[]
 	/** 存取政策 (Access Policies)，由最早載入者先求值 */
@@ -29,14 +31,16 @@ export interface IConfigInfo {
 }
 
 /** 設定文件 (Config Document)：單一路徑上的一份設定 */
-export interface IConfigDocument {
+export interface IConfigDocument
+{
 	readonly type: "document"
 	readonly path?: string
 	readonly info: IConfigInfo
 }
 
 /** 設定目錄來源 (Discovery Source)：僅標示位置，不參與任何求值 */
-export interface IConfigDirectory {
+export interface IConfigDirectory
+{
 	readonly type: "directory"
 	readonly path: string
 }
@@ -48,7 +52,8 @@ export type IConfigEntry = IConfigDocument | IConfigDirectory
 export type IPermissionLayer = "agent" | "config" | "session" | "saved"
 
 /** 單一資源的求值結果 (Permission Verdict) */
-export interface IPermissionVerdict {
+export interface IPermissionVerdict
+{
 	/** 本次求值的資源 (Resource) */
 	readonly resource: string
 	/** 判定效果 (Effect)；無規則命中時為 `ask` */
@@ -60,7 +65,8 @@ export interface IPermissionVerdict {
 }
 
 /** 一次多資源求值的彙整結果 (Permission Evaluation) */
-export interface IPermissionEvaluation {
+export interface IPermissionEvaluation
+{
 	/** 依 `deny > ask > allow` 合併後的整體效果 */
 	readonly effect: IPermissionEffect
 	/** 逐資源的判定；資源為空時亦為空 */
@@ -68,7 +74,8 @@ export interface IPermissionEvaluation {
 }
 
 /** 權限規則的分層 (Permission Layers)：由低到高為 agent → 設定 → session */
-export interface IPermissionLayers {
+export interface IPermissionLayers
+{
 	readonly agent?: readonly IPermissionRule[]
 	readonly config?: readonly IPermissionRule[]
 	readonly session?: readonly IPermissionRule[]
@@ -77,7 +84,8 @@ export interface IPermissionLayers {
 }
 
 /** 求值選項 (Evaluate Options)：大小寫行為可由呼叫端覆寫 */
-export interface IPermissionEvaluateOptions {
+export interface IPermissionEvaluateOptions
+{
 	/** 是否忽略大小寫；未指定時依動作與平台推定 */
 	readonly caseInsensitive?: boolean
 }
@@ -88,12 +96,17 @@ const PATH_ACTIONS = new Set(["external_directory", "read", "edit"])
 /** 效果強度序 (Effect Lattice)：數值愈大愈強，用於合併多資源的判定 */
 const EFFECT_RANK: Record<IPermissionEffect, number> = { allow: 0, ask: 1, deny: 2 }
 
+/** 將未知值收斂為物件 (Record)，供外部回傳值的防禦性取值使用 */
+export const asRecord = (value: unknown): Record<string, unknown> =>
+	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
+
 /**
  * 將未知形狀的規則清單收斂為權限規則 (Permission Rule)：
  * 缺少資源時視為 `*`，效果無法辨識的項目直接略過，
  * 使上游來源的形狀差異不會中斷整次求值。
  */
-export function normalizePermissionRules(value: unknown): IPermissionRule[] {
+export function normalizePermissionRules(value: unknown): IPermissionRule[]
+{
 	if (!Array.isArray(value)) return []
 
 	const rules: IPermissionRule[] = []
@@ -116,6 +129,59 @@ export function normalizePermissionRules(value: unknown): IPermissionRule[] {
 }
 
 /**
+ * 從 agent 清單回傳值解析指定 agent 的權限規則 (Agent Permission Rules)：
+ * 清單形狀不符或對應不到該 agent 時回傳 `undefined`，
+ * 讓呼叫端能區分「該層缺席」與「該層可讀但沒有規則」。
+ */
+function agentPermissionRules(listed: unknown, agentId: string): IPermissionRule[] | undefined
+{
+	const list = Array.isArray(listed) ? listed : asRecord(listed)["agents"]
+	if (!Array.isArray(list)) return undefined
+	const current = list.find((item) => asRecord(item)["id"] === agentId)
+	if (!current) return undefined
+	return normalizePermissionRules(asRecord(current)["permissions"])
+}
+
+/** 從 session 回傳值解析 session 層的權限規則 (Session Permission Rules)；欄位缺席時為空清單 */
+function sessionPermissionRules(session: unknown): IPermissionRule[]
+{
+	return normalizePermissionRules(asRecord(session)["permissions"])
+}
+
+/**
+ * 匯整可讀的權限層 (Readable Permission Layers)：
+ * agent 與 session 來源各自以回呼 (Reader) 遲延讀取，
+ * 任一來源不可讀或對應不到 agent 時該層缺席，只損失求值精度、不中斷求值。
+ * 缺席層的頂替（設定層或省略）屬各工具的決策，留在呼叫端。
+ */
+export async function readPermissionLayers(
+	readAgentList: () => Promise<unknown>,
+	agentId: string,
+	readSession: () => Promise<unknown>,
+): Promise<IPermissionLayers>
+{
+	let agent: IPermissionRule[] | undefined
+	try
+	{
+		agent = agentPermissionRules(await readAgentList(), agentId)
+	} catch
+	{
+		/** agent 來源不可讀時該層缺席，求值交由其餘層與預設效果接手 */
+	}
+
+	let session: IPermissionRule[] | undefined
+	try
+	{
+		session = sessionPermissionRules(await readSession())
+	} catch
+	{
+		/** session 來源不可讀時該層缺席，求值端以「未命中」回報 */
+	}
+
+	return { ...(agent ? { agent } : {}), ...(session ? { session } : {}) }
+}
+
+/**
  * 取得頂層 key 的生效值 (Effective Top-Level Value)：
  * 由低到高優先序掃描，最後一個定義該 key 的文件勝出。
  * 值為 `undefined` 的文件不參與，目錄來源 (Discovery Source) 一律略過。
@@ -123,7 +189,8 @@ export function normalizePermissionRules(value: unknown): IPermissionRule[] {
 export function effectiveTopLevelKey<K extends keyof IConfigInfo>(
 	entries: readonly IConfigEntry[],
 	key: K,
-): IConfigInfo[K] | undefined {
+): IConfigInfo[K] | undefined
+{
 	for (let i = entries.length - 1; i >= 0; i--)
 	{
 		const entry = entries[i]
@@ -136,7 +203,8 @@ export function effectiveTopLevelKey<K extends keyof IConfigInfo>(
 export function effectiveTopLevelKeys<K extends keyof IConfigInfo>(
 	entries: readonly IConfigEntry[],
 	keys: readonly K[],
-): Record<K, IConfigInfo[K] | undefined> {
+): Record<K, IConfigInfo[K] | undefined>
+{
 	const resolved = {} as Record<K, IConfigInfo[K] | undefined>
 	for (const key of keys) resolved[key] = effectiveTopLevelKey(entries, key)
 	return resolved
@@ -147,7 +215,8 @@ export function effectiveTopLevelKeys<K extends keyof IConfigInfo>(
  * 維持載入序而非取最後一份，因為權限以最後命中者勝出 (Last-Match-Wins)，
  * 全部規則都必須留在規則集裡才不會丟失被覆寫前的判定。
  */
-export function configPermissionRules(entries: readonly IConfigEntry[]): IPermissionRule[] {
+export function configPermissionRules(entries: readonly IConfigEntry[]): IPermissionRule[]
+{
 	const rules: IPermissionRule[] = []
 	for (const entry of entries)
 	{
@@ -163,7 +232,8 @@ export function configPermissionRules(entries: readonly IConfigEntry[]): IPermis
  * 因此清單前端的 managed 政策優於所有檔案層政策。
  * 這與頂層 key 的「最後定義者勝出」方向相反。
  */
-export function effectivePolicies(entries: readonly IConfigEntry[]): readonly unknown[] {
+export function effectivePolicies(entries: readonly IConfigEntry[]): readonly unknown[]
+{
 	return entries.flatMap((entry) => (entry.type === "document" ? (entry.info.policies ?? []) : []))
 }
 
@@ -172,7 +242,8 @@ export function effectivePolicies(entries: readonly IConfigEntry[]): readonly un
  * 路徑類動作在 Windows 與 macOS 忽略大小寫（磁碟本身不區分），
  * 其餘動作僅在 Windows 忽略。
  */
-function ignoresPermissionCase(action: string, options?: IPermissionEvaluateOptions): boolean {
+function ignoresPermissionCase(action: string, options?: IPermissionEvaluateOptions): boolean
+{
 	if (options?.caseInsensitive !== undefined) return options.caseInsensitive
 	if (PATH_ACTIONS.has(action)) return process.platform === "win32" || process.platform === "darwin"
 	return process.platform === "win32"
@@ -182,7 +253,8 @@ function ignoresPermissionCase(action: string, options?: IPermissionEvaluateOpti
  * 萬用字元比對 (Wildcard Match)：僅支援 `*`（可跨越任意分隔字元），
  * 以回溯法保留樣式中多個 `*` 的語意。
  */
-function wildcardMatch(pattern: string, value: string, ignoreCase: boolean): boolean {
+function wildcardMatch(pattern: string, value: string, ignoreCase: boolean): boolean
+{
 	const expected = ignoreCase ? pattern.toLowerCase() : pattern
 	const actual = ignoreCase ? value.toLowerCase() : value
 
@@ -215,7 +287,8 @@ function wildcardMatch(pattern: string, value: string, ignoreCase: boolean): boo
 }
 
 /** 判定單一規則是否涵蓋本次動作與資源 (Rule Matches) */
-function matchesPermissionRule(rule: IPermissionRule, action: string, resource: string, ignoreCase: boolean): boolean {
+function matchesPermissionRule(rule: IPermissionRule, action: string, resource: string, ignoreCase: boolean): boolean
+{
 	if (!wildcardMatch(rule.action, action, ignoreCase)) return false
 	return wildcardMatch(rule.resource, resource, ignoreCase)
 }
@@ -231,7 +304,8 @@ function evaluateResource(
 	action: string,
 	resource: string,
 	ignoreCase: boolean,
-): IPermissionVerdict {
+): IPermissionVerdict
+{
 	const ordered: readonly (readonly [IPermissionRule, IPermissionLayer])[] = [
 		...(layers.agent ?? []).map((rule) => [rule, "agent"] as const),
 		...(layers.config ?? []).map((rule) => [rule, "config"] as const),
@@ -280,7 +354,8 @@ export function effectivePermission(
 	action: string,
 	resources: readonly string[],
 	options?: IPermissionEvaluateOptions,
-): IPermissionEvaluation {
+): IPermissionEvaluation
+{
 	if (resources.length === 0) return { effect: "allow", verdicts: [] }
 
 	const ignoreCase = ignoresPermissionCase(action, options)
@@ -292,4 +367,16 @@ export function effectivePermission(
 		if (EFFECT_RANK[verdict.effect] > EFFECT_RANK[effect]) effect = verdict.effect
 	}
 	return { effect, verdicts }
+}
+
+/**
+ * 將單一資源的求值結果排成一行 (Permission Verdict Line)：
+ * 標出所屬層 (Layer) 與命中規則 (Matched Rule)，未命中規則時省略該尾段。
+ */
+export function formatPermissionVerdict(verdict: IPermissionVerdict): string
+{
+	return (
+		`${verdict.resource} -> ${verdict.effect} (${verdict.layer ?? "default"})` +
+		(verdict.rule ? ` ${JSON.stringify(verdict.rule)}` : "")
+	)
 }

@@ -249,3 +249,9 @@ test-results/.last-run.json
 !__root-core.d.mts
 !__root-core.d.ts
 !__root-core.ts
+
+!.opencode/
+.opencode/*
+!.opencode/plugins
+
+
