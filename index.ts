@@ -3,7 +3,7 @@
  *
  * 權限 (Permission) 一律以內建 `glob` 的 action 參與同一套 session 規則，
  * 因此 deny / ask 的命中判定與內建工具共用；拒絕發生時，
- * 錯誤訊息會指出觸發的規則 (Matched Rule) 與判定結果 (Effect)。
+ * 錯誤訊息會指出觸發的規則 (Matched Rule)、判定結果 (Effect) 與生效值所屬的層 (Layer)。
  */
 import { Agent, Plugin } from "@opencode/plugin"
 import type { Session } from "@opencode/schema/session"
@@ -11,6 +11,15 @@ import { Tool } from "@opencode/schema/tool"
 import { Schema } from "effect"
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
+import {
+	effectivePermission,
+	normalizePermissionRules,
+} from "./lib/effective-value/effective-value.js"
+import type {
+	IPermissionLayers,
+	IPermissionRule,
+	IPermissionVerdict,
+} from "./lib/effective-value/effective-value.js"
 
 /** 權限動作 (Permission Action)：沿用內建 glob 的 action，使規則集完全共用 */
 const GLOB_ACTION = "glob"
@@ -51,17 +60,6 @@ interface IMyGlobInput
 	readonly hidden?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
-}
-
-/** 權限規則 (Permission Rule)：由 agent 或 session 承載的 deny / ask 規則 */
-interface IPermissionRule
-{
-	/** 規則套用的動作 (Action)；`*` 表示所有動作 */
-	readonly action?: string
-	/** 規則比對的資源樣式 (Resource Pattern)；省略時視為 `*` */
-	readonly resource?: string
-	/** 規則的判定結果 (Effect) */
-	readonly effect?: string
 }
 
 /** 拒絕命中資訊 (Rejection Evidence)：供拒絕訊息標示命中的規則與判定結果 */
@@ -116,10 +114,6 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 /** 只有 `Tool.Error` 可改寫為帶規則說明的拒絕；純拒絕 (Plain Rejection) 必須原樣上拋以結束 step */
 const isToolError = (value: unknown): value is Tool.Error => asRecord(value)["_tag"] === "Tool.Error"
 
-/** 將非陣列的值收斂為空規則清單，使拒絕訊息的取值不因形狀不符而中斷 */
-const toRules = (value: unknown): readonly IPermissionRule[] =>
-	Array.isArray(value) ? (value as IPermissionRule[]) : []
-
 /**
  * 從 `permission.assert` 拒絕時拋出的 `Tool.Error` 提取命中資訊：
  * deny 的 `BlockedError` 會把 `rules` 與 `reason` 掛在 `Tool.Error.error`，
@@ -130,7 +124,7 @@ const readEvidence = (error: Tool.Error): IRejectionEvidence =>
 	const outer = asRecord(error)
 	const detail = asRecord(outer["error"])
 	return {
-		rules: toRules(detail["rules"] ?? outer["rules"]),
+		rules: normalizePermissionRules(detail["rules"] ?? outer["rules"]),
 		reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
 		message: typeof outer["message"] === "string" ? outer["message"] : undefined,
 		feedback: typeof detail["feedback"] === "string" ? detail["feedback"] : undefined,
@@ -194,9 +188,14 @@ const compilePatternToRegExp = (pattern: string, options?: IPatternCompileOption
 const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly string[]): boolean =>
 {
 	if (rule.action !== action && rule.action !== "*") return false
-	const matcher = compilePatternToRegExp(rule.resource ?? "*")
+	const matcher = compilePatternToRegExp(rule.resource)
 	return resources.some((resource) => matcher.test(resource))
 }
+
+/** 將單一資源的求值結果排成一行，標出所屬層 (Layer) 與命中規則 (Matched Rule) */
+const formatVerdict = (verdict: IPermissionVerdict): string =>
+	`${verdict.resource} -> ${verdict.effect} (${verdict.layer ?? "default"})` +
+	(verdict.rule ? ` ${JSON.stringify(verdict.rule)}` : "")
 
 /**
  * 展開大括號樣式 (Brace Expansion) 為多個樣式；
@@ -348,17 +347,14 @@ export default Plugin.define({
 		})
 
 		/**
-		 * 匯整目前可讀的權限規則 (Permission Ruleset)：
+		 * 匯整目前可讀的權限層 (Permission Layers)：
 		 * agent 層與 session 層皆可能承載 deny / ask 規則，
 		 * 任一來源不可讀時僅損失說明精度，不影響授權判定。
 		 */
-		const visibleRules = async (sessionID: Session.ID, agent: Agent.ID): Promise<readonly IPermissionRule[]> =>
+		const readPermissionLayers = async (sessionID: Session.ID, agent: Agent.ID): Promise<IPermissionLayers> =>
 		{
-			const collected: IPermissionRule[] = []
-			const collectRules = (value: unknown) =>
-			{
-				if (Array.isArray(value)) collected.push(...(value as IPermissionRule[]))
-			}
+			let agentRules: IPermissionRule[] | undefined
+			let sessionRules: IPermissionRule[] | undefined
 
 			try
 			{
@@ -367,28 +363,32 @@ export default Plugin.define({
 				const current = Array.isArray(list)
 					? list.find((item) => asRecord(item)["id"] === String(agent))
 					: undefined
-				collectRules(asRecord(current)["permissions"])
+				agentRules = normalizePermissionRules(asRecord(current)["permissions"])
 			} catch
 			{
-				/** agent 規則不可讀時改依賴 session 規則 */
+				/** agent 規則不可讀時該層缺席，求值交由 session 層與預設效果接手 */
 			}
 
 			try
 			{
-				collectRules(asRecord(await ctx.session.get({ sessionID }))["permissions"])
+				sessionRules = normalizePermissionRules(asRecord(await ctx.session.get({ sessionID }))["permissions"])
 			} catch
 			{
-				/** session 規則不可讀時維持空清單，由呼叫端改以「來源不可見」回報 */
+				/** session 規則不可讀時該層缺席，求值端會以「未命中」回報 */
 			}
 
-			return collected
+			return {
+				...(agentRules ? { agent: agentRules } : {}),
+				...(sessionRules ? { session: sessionRules } : {}),
+			}
 		}
 
 		/**
 		 * 將權限拒絕轉為指出命中規則的 `Tool.Error`：
 		 *
 		 * 1. 拒絕錯誤自帶的 `rules` 優先採用，並再以本次資源收斂出真正命中的那一條；
-		 * 2. ask 的命中規則改以評估觀察 (Permission Observation) 對照可見規則集還原；
+		 * 2. 其餘候選由可見規則集與分層求值 (Layered Evaluation) 還原，
+		 *    後者同時給出每個資源的生效值 (Effective Value) 與所屬層；
 		 * 3. 規則來源全部不可讀時保留原始拒絕訊息，不讓說明流程覆蓋真實原因。
 		 */
 		const explainRejection = async (
@@ -409,19 +409,19 @@ export default Plugin.define({
 						? EnumRejectionTrigger.DENY
 						: EnumRejectionTrigger.UNKNOWN)
 
+			/**
+			 * 分層求值 (Layered Evaluation) 與可見規則集來自同一批來源，
+			 * 因此生效值 (Effective Value) 與其所屬層可直接併入拒絕說明；
+			 * 規則收斂仍以拒絕錯誤自帶的規則優先，其次才是本地比對與求值命中。
+			 */
+			const layers = await readPermissionLayers(context.sessionID, context.agent)
+			const visible = [...(layers.agent ?? []), ...(layers.session ?? [])]
+			const evaluation = effectivePermission(layers, action, resources)
+			const verdictRules = evaluation.verdicts.flatMap((verdict) => (verdict.rule ? [verdict.rule] : []))
+
 			let rules: readonly IPermissionRule[] = evidence.rules.filter((rule) => ruleMatches(rule, action, resources))
-			if (rules.length === 0)
-			{
-				try
-				{
-					rules = (await visibleRules(context.sessionID, context.agent)).filter((rule) =>
-						ruleMatches(rule, action, resources),
-					)
-				} catch
-				{
-					rules = []
-				}
-			}
+			if (rules.length === 0) rules = visible.filter((rule) => ruleMatches(rule, action, resources))
+			if (rules.length === 0) rules = verdictRules
 			if (rules.length === 0) rules = evidence.rules
 
 			const headline =
@@ -447,6 +447,9 @@ export default Plugin.define({
 				)
 			}
 
+			lines.push(`effective: ${evaluation.effect}`)
+			for (const verdict of evaluation.verdicts) lines.push(`verdict: ${formatVerdict(verdict)}`)
+
 			const reason = evidence.reason ?? (trigger === EnumRejectionTrigger.DENY ? evidence.message : undefined)
 			if (reason) lines.push(`reason: ${reason}`)
 			if (observation?.message) lines.push(`evaluation: ${observation.message}`)
@@ -456,17 +459,28 @@ export default Plugin.define({
 			return new Tool.Error({
 				message: lines.join("\n"),
 				error: asRecord(error)["error"],
-				metadata: { action, resources: [...resources], trigger, rules: [...rules] },
+				metadata: {
+					action,
+					resources: [...resources],
+					trigger,
+					rules: [...rules],
+					effective: evaluation.effect,
+					verdicts: [...evaluation.verdicts],
+				},
 			})
 		}
 
 		const tool = await ctx.tool.transform((editor) =>
 		{
+			/**
+			 * packages/core/src/tool/plugin/glob.ts
+			 * packages/core/src/ripgrep.ts
+			 * packages/cli/script/ripgrep.ts
+			 */
 			editor.add({
 				name: "myglob",
 				description:
-					'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ' +
-					"A permission denial names the rule and effect that blocked the call.",
+					'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
 				options: { permission: GLOB_ACTION, codemode: false },
 				input: {
 					type: "object",
