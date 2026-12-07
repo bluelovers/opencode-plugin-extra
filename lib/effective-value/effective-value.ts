@@ -77,7 +77,7 @@ export interface IPermissionLayers {
 }
 
 /** 求值選項 (Evaluate Options)：大小寫行為可由呼叫端覆寫 */
-export interface PermissionEvaluateOptions {
+export interface IPermissionEvaluateOptions {
 	/** 是否忽略大小寫；未指定時依動作與平台推定 */
 	readonly caseInsensitive?: boolean
 }
@@ -169,7 +169,7 @@ export function effectivePolicies(entries: readonly IConfigEntry[]): readonly un
  * 路徑類動作在 Windows 與 macOS 忽略大小寫（磁碟本身不區分），
  * 其餘動作僅在 Windows 忽略。
  */
-function ignoresPermissionCase(action: string, options?: PermissionEvaluateOptions): boolean {
+function ignoresPermissionCase(action: string, options?: IPermissionEvaluateOptions): boolean {
 	if (options?.caseInsensitive !== undefined) return options.caseInsensitive
 	if (PATH_ACTIONS.has(action)) return process.platform === "win32" || process.platform === "darwin"
 	return process.platform === "win32"
@@ -276,7 +276,7 @@ export function effectivePermission(
 	layers: IPermissionLayers,
 	action: string,
 	resources: readonly string[],
-	options?: PermissionEvaluateOptions,
+	options?: IPermissionEvaluateOptions,
 ): IPermissionEvaluation {
 	if (resources.length === 0) return { effect: "allow", verdicts: [] }
 

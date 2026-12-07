@@ -81,12 +81,6 @@ interface IConfigCollection
 const asRecord = (value: unknown): Record<string, unknown> =>
 	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
 
-/**
- * 解析 JSONC 設定 (Parse Config Document)：
- * 解析器集中在這個包裝函式 (Wrapper) 內，更換實作時不會波及呼叫端。
- */
-const parseJSONC = (text: string): unknown => parseJSONC(text)
-
 /** 定位目錄內的設定檔：同目錄內候選名稱愈後愈優先，與核心的更新路徑一致 */
 const findConfigFile = async (directory: string): Promise<string | undefined> =>
 {
