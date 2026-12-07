@@ -58,6 +58,8 @@ interface IMyGlobInput
 	readonly path?: string
 	/** 是否納入點開頭 (Dotfile) 項目；預設不納入 */
 	readonly hidden?: boolean
+	/** 是否追隨符號連結 (Symbolic Link)；預設不追隨 */
+	readonly follow?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
 }
@@ -163,26 +165,41 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
 /**
  * 以 `fast-glob` 的 `globStream` 搜尋 root 下符合樣式的絕對路徑 (Absolute Path)，
  * 逐項以非同步生成器 (Async Generator) 吐出串流結果：
- * 樣式解析（大括號展開、字元類別）交由套件處理，`hidden` 對應 `dot` 參數，
- * 無權讀取的分支由 `suppressErrors` 略過而不中斷整次搜尋。
+ * 樣式解析（大括號展開、字元類別）交由套件處理，`hidden` 對應 `dot` 與點路徑負向樣式，
+ * `follow` 對應 `followSymbolicLinks`，無權讀取的分支由 `suppressErrors` 略過而不中斷整次搜尋。
  *
  * `objectMode: true` 使串流以物件模式 (Object Mode) 回傳 `Entry`，
  * 取其中的 `path` 作為絕對路徑；上限與截斷 (Truncated) 判定交由呼叫端在收斂結果後處理。
  *
+ * 排除規則與內建 glob 的 ripgrep 參數對齊：`.git` 目錄一律排除；
+ * 未指定 `hidden` 時另以明確負向樣式排除點路徑 (Dot Path)，
+ * 使顯式以點開頭的正向樣式不會覆寫隱藏檔過濾，並在套用上限前先縮小結果集。
+ *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(root: string, pattern: string | readonly string[], hidden: boolean): AsyncGenerator<Entry>
+async function* search(
+	root: string,
+	pattern: string | readonly string[],
+	hidden: boolean,
+	follow: boolean,
+): AsyncGenerator<Entry>
 {
 	try
 	{
-		const stream = globStream(pattern as string | string[], {
+		const stream = globStream(pattern as string[], {
 			cwd: root,
 			absolute: true,
 			dot: hidden,
 			onlyFiles: true,
-			followSymbolicLinks: false,
+			followSymbolicLinks: follow,
 			suppressErrors: true,
 			objectMode: true,
+			ignore: hidden ? [
+				"**/.git/**"
+			] : [
+				"**/.git/**",
+				"**/.*"
+			],
 		})
 		/**
 		 * fast-glob 的型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
@@ -339,6 +356,7 @@ export default Plugin.define({
 							description: "Directory to search. Defaults to the current working directory.",
 						},
 						hidden: { type: "boolean", description: "Include hidden files and directories (default: false)." },
+						follow: { type: "boolean", description: "Follow symbolic links (default: false)." },
 						limit: {
 							type: "number",
 							description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
@@ -356,6 +374,7 @@ export default Plugin.define({
 					/** 未指定路徑時與內建 glob 一致，退回目前工作目錄 */
 					const searchPath = requestedPath ?? "."
 					const hidden = input.hidden ?? false
+					const follow = input.follow ?? false
 					const limit = resolveLimit(input.limit)
 					const resources = [input.pattern, searchPath]
 					const callID = String(context.id)
@@ -363,6 +382,7 @@ export default Plugin.define({
 						root: searchPath,
 						path: requestedPath,
 						hidden,
+						follow,
 						limit,
 					}
 
@@ -415,7 +435,7 @@ export default Plugin.define({
 					 */
 					const found: string[] = []
 					let truncated = false
-					for await (const absolute of search(root, input.pattern, hidden))
+					for await (const absolute of search(root, input.pattern, hidden, follow))
 					{
 						/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 						if (found.length >= limit)
