@@ -9,7 +9,8 @@ import { Agent, Plugin } from "@opencode/plugin"
 import type { Session } from "@opencode/schema/session"
 import { Tool } from "@opencode/schema/tool"
 import { Schema } from "effect"
-import { readdir, stat } from "node:fs/promises"
+import { Entry, globStream } from "fast-glob"
+import { stat } from "node:fs/promises"
 import path from "node:path"
 import {
 	asRecord,
@@ -83,22 +84,6 @@ interface IPermissionObservation
 	readonly message?: string
 }
 
-/** 樣式編譯選項 (Pattern Compile Options) */
-interface IPatternCompileOptions
-{
-	/** 是否解析字元類別 `[...]`；萬用字元樣式 (Wildcard Pattern) 不支援，僅 glob 樣式啟用 */
-	readonly characterClass?: boolean
-}
-
-/** 走訪結果 (Walk Result) */
-interface IWalkResult
-{
-	/** 符合樣式的絕對路徑 (Absolute Path) */
-	readonly found: readonly string[]
-	/** 是否因達回傳上限而截斷 (Truncated) */
-	readonly truncated: boolean
-}
-
 /** 權限脈絡 (Permission Context)：一次拒絕說明所屬的 session 與 agent */
 interface IPermissionContext
 {
@@ -127,12 +112,11 @@ const readEvidence = (error: Tool.Error): IRejectionEvidence =>
 }
 
 /**
- * 將樣式編譯為錨定正規表示式 (Anchored RegExp)：
+ * 將權限規則樣式編譯為錨定正規表示式 (Anchored RegExp)：
  * `**` 跨越路徑分隔符 (Path Separator)、`*` 只比對單一路徑段、`?` 比對單一字元，
- * 其餘字元一律轉義；字元類別 `[...]` 是否解析由 `characterClass` 決定，
- * 使權限萬用字元樣式與 glob 樣式共用同一套比對規則。
+ * 其餘字元一律轉義，使權限萬用字元樣式 (Wildcard Pattern) 共用同一套比對規則。
  */
-const compilePatternToRegExp = (pattern: string, options?: IPatternCompileOptions): RegExp =>
+const compilePatternToRegExp = (pattern: string): RegExp =>
 {
 	let source = ""
 	let index = 0
@@ -158,17 +142,6 @@ const compilePatternToRegExp = (pattern: string, options?: IPatternCompileOption
 			index += 1
 			continue
 		}
-		if (options?.characterClass && char === "[")
-		{
-			const close = pattern.indexOf("]", index + 1)
-			/** 未閉合的字元類別屬無效樣式，拋出後由 `compileGlob` 轉為可修正的拒絕訊息 */
-			if (close === -1) throw new Error(`unterminated class in ${pattern}`)
-			let group = pattern.slice(index + 1, close)
-			if (group.startsWith("!")) group = `^${group.slice(1)}`
-			source += `[${group}]`
-			index = close + 1
-			continue
-		}
 
 		source += char.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
 		index += 1
@@ -188,65 +161,34 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
 }
 
 /**
- * 展開大括號樣式 (Brace Expansion) 為多個樣式；
- * 括號不成對時視為無效樣式，避免模型把無效 pattern 誤判為「無符合檔案」。
+ * 以 `fast-glob` 的 `globStream` 搜尋 root 下符合樣式的絕對路徑 (Absolute Path)，
+ * 逐項以非同步生成器 (Async Generator) 吐出串流結果：
+ * 樣式解析（大括號展開、字元類別）交由套件處理，`hidden` 對應 `dot` 參數，
+ * 無權讀取的分支由 `suppressErrors` 略過而不中斷整次搜尋。
+ *
+ * `objectMode: true` 使串流以物件模式 (Object Mode) 回傳 `Entry`，
+ * 取其中的 `path` 作為絕對路徑；上限與截斷 (Truncated) 判定交由呼叫端在收斂結果後處理。
+ *
+ * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-const expandBraces = (pattern: string): string[] =>
-{
-	const start = pattern.indexOf("{")
-	if (start === -1) return [pattern]
-
-	let depth = 0
-	let end = -1
-	for (let index = start; index < pattern.length; index++)
-	{
-		const char = pattern.charAt(index)
-		if (char === "{") depth += 1
-		if (char === "}")
-		{
-			depth -= 1
-			if (depth === 0)
-			{
-				end = index
-				break
-			}
-		}
-	}
-	if (end === -1) throw new Error(`unbalanced brace in ${pattern}`)
-
-	const prefix = pattern.slice(0, start)
-	const suffix = pattern.slice(end + 1)
-	const body = pattern.slice(start + 1, end)
-
-	const alternatives: string[] = []
-	let group = 0
-	let current = ""
-	for (const char of body)
-	{
-		if (char === "{") group += 1
-		if (char === "}") group -= 1
-		if (char === "," && group === 0)
-		{
-			alternatives.push(current)
-			current = ""
-			continue
-		}
-		current += char
-	}
-	alternatives.push(current)
-
-	return alternatives.flatMap((alternative) => expandBraces(prefix + alternative + suffix))
-}
-
-/**
- * 編譯樣式集 (Pattern Set)；
- * 無法解析時以與內建 glob 相同的訊息拒絕，使模型能修正 pattern 後重試。
- */
-const compileGlob = (pattern: string): readonly RegExp[] =>
+async function* search(root: string, pattern: string | readonly string[], hidden: boolean): AsyncGenerator<Entry>
 {
 	try
 	{
-		return expandBraces(pattern).map((expanded) => compilePatternToRegExp(expanded, { characterClass: true }))
+		const stream = globStream(pattern as string | string[], {
+			cwd: root,
+			absolute: true,
+			dot: hidden,
+			onlyFiles: true,
+			followSymbolicLinks: false,
+			suppressErrors: true,
+			objectMode: true,
+		})
+		/**
+		 * fast-glob 的型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
+		 * 物件模式 (Object Mode) 實際吐出的是帶 `path` 的 `Entry`，故以結構型別轉型後取路徑。
+		 */
+		for await (const entry of stream as unknown as AsyncIterable<Entry>) yield entry
 	} catch (error)
 	{
 		throw new Error(`Invalid glob in pattern ${pattern}: ${String(error)}`)
@@ -259,64 +201,6 @@ const compileGlob = (pattern: string): readonly RegExp[] =>
  */
 const toPosixRelative = (base: string, target: string): string =>
 	path.relative(base, target).split(path.sep).join("/")
-
-/**
- * 以深度優先 (Depth-First) 走訪目錄並收集符合樣式的絕對路徑：
- * `hidden` 為 false 時略過點開頭 (Dotfile) 項目，
- * 無權讀取的子目錄僅略過該分支，不中斷整次搜尋。
- */
-const walk = async (
-	root: string,
-	matchers: readonly RegExp[],
-	hidden: boolean,
-	limit: number,
-): Promise<IWalkResult> =>
-{
-	const found: string[] = []
-	let truncated = false
-
-	const visit = async (directory: string, isRoot: boolean): Promise<void> =>
-	{
-		if (truncated) return
-
-		let entries
-		try
-		{
-			entries = await readdir(directory, { withFileTypes: true })
-		} catch (error)
-		{
-			/** 根目錄不可讀代表整次搜尋無法進行，交由呼叫端轉為統一的失敗訊息 */
-			if (isRoot) throw error
-			return
-		}
-
-		entries.sort((left, right) => left.name.localeCompare(right.name))
-
-		for (const entry of entries)
-		{
-			if (truncated) return
-			if (!hidden && entry.name.startsWith(".")) continue
-
-			const absolute = path.join(directory, entry.name)
-			const relative = toPosixRelative(root, absolute)
-
-			if (!entry.isDirectory() && matchers.some((matcher) => matcher.test(relative)))
-			{
-				if (found.length >= limit)
-				{
-					truncated = true
-					return
-				}
-				found.push(absolute)
-			}
-
-			if (entry.isDirectory()) await visit(absolute, false)
-		}
-	}
-
-	await visit(root, true)
-	return { found, truncated }
-}
 
 /** 判斷搜尋根目錄是否落在 Location 目錄之外，據以觸發外部目錄授權 (External Directory Authorization) */
 const isOutsideLocation = (root: string, location: string): boolean =>
@@ -524,15 +408,26 @@ export default Plugin.define({
 					}
 					await authorize(GLOB_ACTION, resources, ["*"])
 
-					const matchers = compileGlob(input.pattern)
-
-					const walked = await walk(root, matchers, hidden, limit).catch(() => undefined)
-					/** 走訪失敗一律轉為與內建 glob 一致的「找不到檔案」訊息，避免外洩檔案系統細節 */
-					if (!walked) throw new Error(`Unable to find files matching ${input.pattern}`)
-
-					const sorted = [...walked.found].sort()
+					/**
+					 * 逐項消費非同步生成器 (Async Generator) 收集符合路徑，
+					 * 達到上限即停止推進並標記截斷 (Truncated)，使串流不必展開整個目錄樹；
+					 * 樣式無效時由 `fast-glob` 拋錯並轉為與內建 glob 一致的可修正訊息，使模型能修正 pattern 後重試。
+					 */
+					const found: string[] = []
+					let truncated = false
+					for await (const absolute of search(root, input.pattern, hidden))
+					{
+						/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
+						if (found.length >= limit)
+						{
+							truncated = true
+							break
+						}
+						found.push(absolute.path)
+					}
+					const sorted = found.sort()
 					const lines = sorted.length === 0 ? ["No files found"] : [...sorted]
-					if (walked.truncated)
+					if (truncated)
 						lines.push(
 							"",
 							`(Results are truncated: showing first ${sorted.length} results. Consider using a more specific path or pattern.)`,
@@ -543,7 +438,7 @@ export default Plugin.define({
 							path: toPosixRelative(ctx.location.directory, absolute),
 						})),
 						content: lines.join("\n"),
-						metadata: { count: sorted.length, truncated: walked.truncated },
+						metadata: { count: sorted.length, truncated },
 					}
 				},
 			})
