@@ -312,7 +312,10 @@ export default Plugin.define({
 				name: "myglob",
 				description:
 					'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
-				options: { permission: GLOB_ACTION, codemode: true },
+				options: {
+					permission: GLOB_ACTION,
+					codemode: false,
+				},
 				input: {
 					type: "object",
 					properties: {
@@ -412,7 +415,17 @@ export default Plugin.define({
 						found.push(absolute.path)
 					}
 					const sorted = found.sort()
-					const lines = sorted.length === 0 ? ["No files found"] : [...sorted]
+					/**
+					 * 內容 (Content) 排列：第一行為搜尋目錄 (Cwd)，
+					 * 其後為相對 Cwd 的正斜線路徑 (Posix Relative Path)，尾端回報總檔案數 (Total)。
+					 */
+					const relative = sorted.map((absolute) => toPosixRelative(root, absolute))
+					const lines = [
+						root.split(path.sep).join("/"),
+						'---',
+						...relative,
+						`total: ${relative.length} files`,
+					]
 					if (truncated)
 						lines.push(
 							"",
