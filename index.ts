@@ -118,13 +118,13 @@ const isToolError = (value: unknown): value is Tool.Error => asRecord(value)["_t
 const readEvidence = (error: Tool.Error): IRejectionEvidence =>
 {
 	const outer = asRecord(error)
-	const detail = asRecord(outer["error"])
+	const detail = asRecord<IRejectionEvidence>(outer["error"])
 	return {
 		rules: normalizePermissionRules(detail["rules"] ?? outer["rules"]),
 		reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
 		message: typeof outer["message"] === "string" ? outer["message"] : undefined,
 		feedback: typeof detail["feedback"] === "string" ? detail["feedback"] : undefined,
-	}
+	} as IRejectionEvidence
 }
 
 /**
