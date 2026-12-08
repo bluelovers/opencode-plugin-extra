@@ -27,15 +27,8 @@ import {
 	formatSearchContent,
 	toPosixRelative,
 } from "./lib/output-format.js"
-
-/** 權限動作 (Permission Action)：沿用內建 glob 的 action，使規則集完全共用 */
-const GLOB_ACTION = "glob"
-
-/** 外部目錄授權動作 (External Directory Action)：攔阻搜尋根目錄落在 Location 之外的請求 */
-const EXTERNAL_DIRECTORY_ACTION = "external_directory"
-
-/** 與內建 glob 一致的預設回傳上限 (Search Limit) */
-const DEFAULT_SEARCH_LIMIT = 100
+import { DEFAULT_SEARCH_LIMIT, OPENCODE_GLOB_ACTION, OPENCODE_EXTERNAL_DIRECTORY_ACTION } from './lib/types/opencode-const.js'
+import { PLUGIN_ID, TOOL_NAME_MYGLOB } from './lib/types/plugin-const.js'
 
 /** `myglob` 的輸出結構 (Output Schema)：以相對 Location 的正斜路徑回傳符合項目 */
 const MyGlobOutputSchema = Schema.Array(Schema.Struct({ path: Schema.String }))
@@ -291,7 +284,7 @@ const resolveDeep = (value: unknown): number | undefined =>
 	typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined
 
 export default Plugin.define({
-	id: "myglob",
+	id: PLUGIN_ID,
 	async setup(ctx)
 	{
 		/** 逐次呼叫的權限評估觀察 (Permission Observation)，用來指出 ask 是由哪次評估觸發 */
@@ -299,7 +292,7 @@ export default Plugin.define({
 
 		const evaluate = await ctx.permission.hook("evaluate", (event) =>
 		{
-			if (event.action !== GLOB_ACTION && event.action !== EXTERNAL_DIRECTORY_ACTION) return
+			if (event.action !== OPENCODE_GLOB_ACTION && event.action !== OPENCODE_EXTERNAL_DIRECTORY_ACTION) return
 			if (!event.source || event.source.type !== "tool") return
 			observations.set(String(event.source.id), { effect: event.effect })
 		})
@@ -385,11 +378,11 @@ export default Plugin.define({
 			 * packages/cli/script/ripgrep.ts
 			 */
 			editor.add({
-				name: "myglob",
+				name: TOOL_NAME_MYGLOB,
 				description:
 					'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
 				options: {
-					permission: GLOB_ACTION,
+					permission: OPENCODE_GLOB_ACTION,
 					codemode: false,
 				},
 				input: {
@@ -551,9 +544,9 @@ export default Plugin.define({
 					 */
 					if (isOutsideLocation(root, ctx.location.directory))
 					{
-						await authorize(EXTERNAL_DIRECTORY_ACTION, [root.split(path.sep).join("/")])
+						await authorize(OPENCODE_EXTERNAL_DIRECTORY_ACTION, [root.split(path.sep).join("/")])
 					}
-					await authorize(GLOB_ACTION, resources, ["*"])
+					await authorize(OPENCODE_GLOB_ACTION, resources, ["*"])
 
 					/**
 					 * 逐項消費非同步生成器 (Async Generator) 收集符合路徑，
