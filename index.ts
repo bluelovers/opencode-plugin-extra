@@ -27,6 +27,7 @@ import {
 	formatSearchContent,
 	toPosixRelative,
 } from "./lib/output-format.js"
+import type { IRejectionMessageInput } from "./lib/output-format.js"
 import { DEFAULT_SEARCH_LIMIT, OPENCODE_GLOB_ACTION, OPENCODE_EXTERNAL_DIRECTORY_ACTION } from './lib/types/opencode-const.js'
 import { PLUGIN_ID, TOOL_NAME_MYGLOB } from './lib/types/plugin-const.js'
 import { IOpenCodeToolError } from './lib/types/opencode.js'
@@ -66,30 +67,14 @@ interface IMyGlobInput
 	readonly format?: EnumOutputFormat
 }
 
-/** 拒絕命中資訊 (Rejection Evidence)：供拒絕訊息標示命中的規則與判定結果 */
-interface IRejectionEvidence
+/**
+ * 拒絕命中資訊 (Rejection Evidence)：供拒絕訊息標示命中的規則與判定結果。
+ * `rules` / `reason` / `feedback` 與拒絕訊息輸入同源，欄位宣告交由 `IRejectionMessageInput` 承接。
+ */
+interface IRejectionEvidence extends Pick<IRejectionMessageInput, "rules" | "reason" | "feedback">
 {
-	/** 拒絕錯誤自帶的規則 (Rule) */
-	readonly rules: readonly IPermissionRule[]
-	/** 拒絕原因 (Reason)；deny 的 `BlockedError` 提供 */
-	readonly reason?: string
-	/** 最外層拒絕訊息 (Message) */
+	/** 最外層拒絕訊息 (Message)；`reason` 缺席時作為拒絕原因的備位來源 */
 	readonly message?: string
-	/** 使用者在 ask 提示上手動輸入的拒絕訊息 (Feedback) */
-	readonly feedback?: string
-}
-
-/** 拒絕錯誤的外層欄位 (Rejection Error Fields)：`Tool.Error` 上可讀取的候選事實，收斂前一律為 `unknown` */
-interface IRejectionErrorFields
-{
-	/** 判別標記 (Discriminant Tag)：識別該錯誤是否為 `Tool.Error` */
-	readonly _tag?: unknown
-	/** 內嵌的錯誤詳情 (Error Detail)；deny 的 `BlockedError` 掛在此處 */
-	readonly error?: unknown
-	/** 拒絕錯誤自帶的規則 (Rule) */
-	readonly rules?: unknown
-	/** 最外層拒絕訊息 (Message) */
-	readonly message?: unknown
 }
 
 /** 權限評估觀察 (Permission Observation)：記錄某次呼叫的評估效果，用以指出 ask 由哪次評估觸發 */
@@ -131,12 +116,13 @@ const isToolError = (value: unknown): value is IOpenCodeToolError => asRecordEns
  */
 const readEvidence = (error: IOpenCodeToolError): IRejectionEvidence =>
 {
-	const outer = asRecordEnsure<IRejectionErrorFields>(error)
-	const detail = asRecordEnsure<IRejectionEvidence>(outer["error"])
+	const detail = asRecordEnsure<IRejectionEvidence>(error.error)
+	/** host 可能把規則直接掛在最外層訊息，`IOpenCodeToolError` 未宣告此欄位，須防禦性取值 */
+	const outerRules = asRecordEnsure<{ readonly rules?: unknown }>(error)["rules"]
 	return {
-		rules: normalizePermissionRules(detail["rules"] ?? outer["rules"]),
+		rules: normalizePermissionRules(detail["rules"] ?? outerRules),
 		reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
-		message: typeof outer["message"] === "string" ? outer["message"] : undefined,
+		message: error.message,
 		feedback: typeof detail["feedback"] === "string" ? detail["feedback"] : undefined,
 	} as IRejectionEvidence
 }
@@ -372,7 +358,7 @@ export default Plugin.define({
 					feedback: evidence.feedback,
 					effective: evaluation.effect,
 				}),
-				error: asRecordEnsure<IRejectionErrorFields>(error)["error"],
+				error: error.error,
 				metadata: {
 					action,
 					resources: [...resources],

@@ -1,6 +1,6 @@
-import { Agent, Plugin } from "@opencode/plugin"
+import { Plugin } from "@opencode/plugin"
 import { Tool } from "@opencode/schema/tool"
-import { Effect, JsonSchema, Schema } from "effect";
+import { Schema } from "effect"
 
 /**
  * @opencode/plugin/dist/promise/index.d.ts
@@ -23,8 +23,10 @@ export type IOpenCodeToolEditor = Parameters<Parameters<IOpenCodeToolDomain["tra
 
 /**
  * @opencode/schema/dist/tool.d.ts
+ *
+ * 相較 `Tool.Error` 只收緊一處：`error` 由可省略改為必備，
+ * 使拒絕路徑能直接取用內嵌詳情而不必再判斷欄位是否存在。
  */
 export type IOpenCodeToolError = Tool.Error & {
-	_tag?: "Tool.Error"
 	error: Tool.Error["error"] | Schema.optional<Schema.Defect>
 }

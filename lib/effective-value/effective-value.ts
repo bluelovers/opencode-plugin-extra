@@ -96,16 +96,12 @@ const PATH_ACTIONS = new Set(["external_directory", "read", "edit"])
 /** 效果強度序 (Effect Lattice)：數值愈大愈強，用於合併多資源的判定 */
 const EFFECT_RANK: Record<IPermissionEffect, number> = { allow: 0, ask: 1, deny: 2 }
 
-/** 權限規則候選項目的可讀欄位 (Permission Rule Candidate Fields)：收斂前一律為 `unknown`，逐欄收窄失敗即略過該規則 */
-interface IPermissionRuleCandidateFields
-{
-	/** 規則套用的動作 (Action) */
-	readonly action?: unknown
-	/** 規則比對的資源樣式 (Resource Pattern)；缺席時視為 `*` */
-	readonly resource?: unknown
-	/** 規則的判定結果 (Effect)；無法辨識時略過整條規則 */
-	readonly effect?: unknown
-}
+/**
+ * 權限規則候選項目的可讀欄位 (Permission Rule Candidate Fields)：
+ * 鍵集合取自 `IPermissionRule`，值一律放寬為 `unknown`，
+ * 由 `normalizePermissionRules` 逐欄收窄後才成為合法規則。
+ */
+type IPermissionRuleCandidateFields = { readonly [K in keyof IPermissionRule]?: unknown }
 
 /** 權限規則來源的可讀欄位 (Permission Rule Source Fields)：外部回傳值的原始欄位，收斂前一律為 `unknown` */
 interface IPermissionRuleSourceFields
