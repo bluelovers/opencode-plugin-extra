@@ -90,6 +90,8 @@ interface IMyGlobInput
 	readonly follow?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
+	/** 目錄深度 (Depth) 上限；無效值不設限，交由 fast-glob 採用預設語意 */
+	readonly deep?: number
 	/** 回傳文字的輸出格式 (Output Format)；未指定時使用結構化報告 (Report) */
 	readonly format?: EnumOutputFormat
 }
@@ -171,6 +173,8 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
  * 使顯式以點開頭的正向樣式不會覆寫隱藏檔過濾，並在套用上限前先縮小結果集。
  * 呼叫端的排除樣式 (Exclude Pattern) 追加在固定規則之後，命中任一項即不回傳。
  *
+ * `deep` 對應 `fast-glob` 的同名選項，限制相對起始目錄的目錄層級 (Depth)；未指定時不設限。
+ *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
 async function* search(
@@ -179,6 +183,7 @@ async function* search(
 	exclude: readonly string[],
 	hidden: boolean,
 	follow: boolean,
+	deep: number | undefined,
 ): AsyncGenerator<Entry>
 {
 	try
@@ -186,6 +191,7 @@ async function* search(
 		const stream = globStream(pattern as string[], {
 			cwd: root,
 			absolute: true,
+			...(deep === undefined ? {} : { deep }),
 			dot: hidden,
 			onlyFiles: true,
 			followSymbolicLinks: follow,
@@ -303,6 +309,10 @@ const normalizePatterns = (value: unknown): string[] =>
 /** 取得本次呼叫的輸出格式 (Output Format)；未指定或非清單格式時退回結構化報告 (Report) */
 const resolveFormat = (value: unknown): EnumOutputFormat =>
 	value === EnumOutputFormat.LIST ? EnumOutputFormat.LIST : EnumOutputFormat.REPORT
+
+/** 取得本次呼叫的目錄深度 (Depth) 上限；無效值不設限，交由 fast-glob 依預設語意搜尋 */
+const resolveDeep = (value: unknown): number | undefined =>
+	typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined
 
 export default Plugin.define({
 	id: "myglob",
@@ -457,6 +467,11 @@ export default Plugin.define({
 							type: "number",
 							description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
 						},
+						deep: {
+							type: "number",
+							description:
+								"Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited).",
+						},
 						format: {
 							type: "string",
 							enum: [EnumOutputFormat.REPORT, EnumOutputFormat.LIST],
@@ -478,6 +493,7 @@ export default Plugin.define({
 					const hidden = input.hidden ?? false
 					const follow = input.follow ?? false
 					const limit = resolveLimit(input.limit)
+					const deep = resolveDeep(input.deep)
 					const format = resolveFormat(input.format)
 					/**
 					 * 樣式與排除樣式 (Pattern / Exclude) 都收斂為字串陣列 (String Array)；
@@ -486,6 +502,15 @@ export default Plugin.define({
 					const patterns = normalizePatterns(input.pattern)
 					const excludes = normalizePatterns(input.exclude)
 					if (patterns.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.")
+					/**
+					 * 絕對路徑 (Absolute Path) 只作一個輸入條件 (Input Condition)：
+					 * 絕對樣式本身已完整指定搜尋位置，多值陣列與之併用時互相牽制，
+					 * 因此限縮為單一字串或僅含一個值的陣列。
+					 */
+					if (patterns.length > 1 && patterns.some((pattern) => path.isAbsolute(pattern)))
+					{
+						throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.")
+					}
 					const resources = [...patterns, searchPath]
 					const callID = String(context.id)
 					const metadata = {
@@ -579,7 +604,7 @@ export default Plugin.define({
 					 */
 					const found: string[] = []
 					let truncated = false
-					for await (const absolute of search(root, patterns, excludes, hidden, follow))
+					for await (const absolute of search(root, patterns, excludes, hidden, follow, deep))
 					{
 						/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 						if (found.length >= limit)
