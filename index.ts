@@ -14,7 +14,7 @@ import { stat } from "node:fs/promises"
 import path from "node:path"
 import picomatch from "picomatch"
 import {
-	asRecord,
+	asRecordEnsure,
 	effectivePermission,
 	normalizePermissionRules,
 	readPermissionLayers,
@@ -82,6 +82,8 @@ interface IRejectionEvidence
 /** 拒絕錯誤的外層欄位 (Rejection Error Fields)：`Tool.Error` 上可讀取的候選事實，收斂前一律為 `unknown` */
 interface IRejectionErrorFields
 {
+	/** 判別標記 (Discriminant Tag)：識別該錯誤是否為 `Tool.Error` */
+	readonly _tag?: unknown
 	/** 內嵌的錯誤詳情 (Error Detail)；deny 的 `BlockedError` 掛在此處 */
 	readonly error?: unknown
 	/** 拒絕錯誤自帶的規則 (Rule) */
@@ -120,7 +122,7 @@ interface ISearchOptions
 }
 
 /** 只有 `Tool.Error` 可改寫為帶規則說明的拒絕；純拒絕 (Plain Rejection) 必須原樣上拋以結束 step */
-const isToolError = (value: unknown): value is IOpenCodeToolError => asRecord<IOpenCodeToolError>(value)["_tag"] === "Tool.Error"
+const isToolError = (value: unknown): value is IOpenCodeToolError => asRecordEnsure<IOpenCodeToolError>(value)["_tag"] === "Tool.Error"
 
 /**
  * 從 `permission.assert` 拒絕時拋出的 `Tool.Error` 提取命中資訊：
@@ -129,8 +131,8 @@ const isToolError = (value: unknown): value is IOpenCodeToolError => asRecord<IO
  */
 const readEvidence = (error: IOpenCodeToolError): IRejectionEvidence =>
 {
-	const outer = asRecord(error)
-	const detail = asRecord<IRejectionEvidence>(outer["error"])
+	const outer = asRecordEnsure<IRejectionErrorFields>(error)
+	const detail = asRecordEnsure<IRejectionEvidence>(outer["error"])
 	return {
 		rules: normalizePermissionRules(detail["rules"] ?? outer["rules"]),
 		reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
@@ -318,7 +320,7 @@ export default Plugin.define({
 		 * 3. 規則來源全部不可讀時保留原始拒絕訊息，不讓說明流程覆蓋真實原因。
 		 */
 		const explainRejection = async (
-			error: Tool.Error,
+			error: IOpenCodeToolError,
 			observation: IPermissionObservation | undefined,
 			action: string,
 			resources: readonly string[],
@@ -370,7 +372,7 @@ export default Plugin.define({
 					feedback: evidence.feedback,
 					effective: evaluation.effect,
 				}),
-				error: asRecord(error)["error"],
+				error: asRecordEnsure<IRejectionErrorFields>(error)["error"],
 				metadata: {
 					action,
 					resources: [...resources],

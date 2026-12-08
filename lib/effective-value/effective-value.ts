@@ -96,8 +96,44 @@ const PATH_ACTIONS = new Set(["external_directory", "read", "edit"])
 /** 效果強度序 (Effect Lattice)：數值愈大愈強，用於合併多資源的判定 */
 const EFFECT_RANK: Record<IPermissionEffect, number> = { allow: 0, ask: 1, deny: 2 }
 
-/** 將未知值收斂為物件 (Record)，供外部回傳值的防禦性取值使用 */
-export function asRecord<const T extends object>(value: unknown & {} | T): T
+/** 權限規則候選項目的可讀欄位 (Permission Rule Candidate Fields)：收斂前一律為 `unknown`，逐欄收窄失敗即略過該規則 */
+interface IPermissionRuleCandidateFields
+{
+	/** 規則套用的動作 (Action) */
+	readonly action?: unknown
+	/** 規則比對的資源樣式 (Resource Pattern)；缺席時視為 `*` */
+	readonly resource?: unknown
+	/** 規則的判定結果 (Effect)；無法辨識時略過整條規則 */
+	readonly effect?: unknown
+}
+
+/** 權限規則來源的可讀欄位 (Permission Rule Source Fields)：外部回傳值的原始欄位，收斂前一律為 `unknown` */
+interface IPermissionRuleSourceFields
+{
+	/** 權限規則 (Permission Rules)；交由 `normalizePermissionRules` 收斂 */
+	readonly permissions?: unknown
+}
+
+/** agent 清單的可讀欄位 (Agent List Fields)：由清單中定位目前 agent */
+interface IAgentListFields
+{
+	/** 清單中的 agent 項目 (Agent Entries) */
+	readonly agents?: unknown
+}
+
+/** agent 項目的可讀欄位 (Agent Entry Fields)：讀取 agent 識別與其權限規則 */
+interface IAgentEntryFields extends IPermissionRuleSourceFields
+{
+	/** agent 識別 (Agent ID) */
+	readonly id?: unknown
+}
+
+/**
+ * 將未知值收斂為物件 (Record)，供外部回傳值的防禦性取值使用：
+ * 型別參數指名欲讀取的欄位形狀，索引即取得對應欄位型別；
+ * 未指名時以 `Record<string, unknown>` 回傳，取值一律為 `unknown`，由呼叫端再行收窄。
+ */
+export function asRecordEnsure<const T extends object = Record<string, unknown>>(value: unknown | T): T
 {
 	return typeof value === "object" && value !== null ? (value as T) : {} as T
 }
@@ -115,7 +151,7 @@ export function normalizePermissionRules(value: unknown): IPermissionRule[]
 	for (const item of value)
 	{
 		if (typeof item !== "object" || item === null) continue
-		const record = item as Record<string, unknown>
+		const record = asRecordEnsure<IPermissionRuleCandidateFields>(item)
 		const action = record["action"]
 		const resource = record["resource"]
 		const effect = record["effect"]
@@ -137,17 +173,17 @@ export function normalizePermissionRules(value: unknown): IPermissionRule[]
  */
 function agentPermissionRules(listed: unknown, agentId: string): IPermissionRule[] | undefined
 {
-	const list = Array.isArray(listed) ? listed : asRecord(listed)["agents"]
+	const list = Array.isArray(listed) ? listed : asRecordEnsure<IAgentListFields>(listed)["agents"]
 	if (!Array.isArray(list)) return undefined
-	const current = list.find((item) => asRecord(item)["id"] === agentId)
+	const current = list.find((item) => asRecordEnsure<IAgentEntryFields>(item)["id"] === agentId)
 	if (!current) return undefined
-	return normalizePermissionRules(asRecord(current)["permissions"])
+	return normalizePermissionRules(asRecordEnsure<IAgentEntryFields>(current)["permissions"])
 }
 
 /** 從 session 回傳值解析 session 層的權限規則 (Session Permission Rules)；欄位缺席時為空清單 */
 function sessionPermissionRules(session: unknown): IPermissionRule[]
 {
-	return normalizePermissionRules(asRecord(session)["permissions"])
+	return normalizePermissionRules(asRecordEnsure<IPermissionRuleSourceFields>(session)["permissions"])
 }
 
 /**

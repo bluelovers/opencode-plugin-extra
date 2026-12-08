@@ -12,6 +12,7 @@ import { readFile, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import {
+	asRecordEnsure,
 	configPermissionRules,
 	effectivePermission,
 	effectivePolicies,
@@ -103,7 +104,7 @@ const readConfigSource = async (directory: string): Promise<IConfigSource | unde
 	const info = parseJSONC(text)
 	if (typeof info !== "object" || info === null || Array.isArray(info)) return undefined
 
-	return { entry: { type: "document", path: filepath, info: info as IConfigInfo }, source: filepath }
+	return { entry: { type: "document", path: filepath, info: asRecordEnsure<IConfigInfo>(info) }, source: filepath }
 }
 
 /**
