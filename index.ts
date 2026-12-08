@@ -383,8 +383,14 @@ export default Plugin.define({
 					}
 
 					const root = path.resolve(ctx.location.directory, searchPath)
+					/**
+					 * 區分路徑狀態 (Path State) 與無結果 (No Result)：
+					 * 不存在、存在但非目錄各自拋出獨立訊息，
+					 * 讓模型能辨識是路徑錯誤還是樣式無符合項目，而不會導向同一則錯誤。
+					 */
 					const stats = await stat(root).catch(() => undefined)
-					if (!stats?.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`)
+					if (!stats) throw new Error(`Search path does not exist: ${searchPath}`)
+					if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`)
 
 					/**
 					 * 兩道閘門與內建 glob 同序：
@@ -429,7 +435,7 @@ export default Plugin.define({
 					if (truncated)
 						lines.push(
 							"",
-							`(Results are truncated: showing first ${sorted.length} results. Consider using a more specific path or pattern.)`,
+							`(Results are truncated: showing first ${relative.length} results. Consider using a more specific path or pattern.)`,
 						)
 
 					return {
