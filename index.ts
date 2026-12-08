@@ -16,7 +16,6 @@ import picomatch from "picomatch"
 import {
 	asRecord,
 	effectivePermission,
-	formatPermissionVerdict,
 	normalizePermissionRules,
 	readPermissionLayers,
 } from "./lib/effective-value/effective-value.js"
@@ -114,8 +113,6 @@ interface IPermissionObservation
 {
 	/** 評估效果 (Effect)：權限系統回報的原始值 */
 	readonly effect: string
-	/** 評估訊息 (Evaluation Message) */
-	readonly message?: string
 }
 
 /** 權限脈絡 (Permission Context)：一次拒絕說明所屬的 session 與 agent */
@@ -334,7 +331,7 @@ export default Plugin.define({
 		{
 			if (event.action !== GLOB_ACTION && event.action !== EXTERNAL_DIRECTORY_ACTION) return
 			if (!event.source || event.source.type !== "tool") return
-			observations.set(String(event.source.id), { effect: event.effect, message: event.message })
+			observations.set(String(event.source.id), { effect: event.effect })
 		})
 
 		/**
@@ -389,30 +386,26 @@ export default Plugin.define({
 						? `myglob was blocked by a permission deny rule for action "${action}".`
 						: `myglob did not run: permission did not allow action "${action}".`
 
+			/**
+			 * 訊息只保留標頭與可修正欄位 (Actionable Field)：
+			 * 觸發方式 (Trigger) 由標頭表達、層級求值 (Layered Evaluation) 細節保留在 metadata，
+			 * 避免逐行列出與標頭重複的評估資訊淹沒拒絕重點。
+			 */
 			const lines = [
 				headline,
 				`action: ${action}`,
 				`resources: ${JSON.stringify(resources)}`,
-				`trigger: ${trigger}`,
 			]
-			if (rules.length > 0)
+			if (trigger === EnumRejectionTrigger.DENY)
 			{
-				lines.push(`rule: ${JSON.stringify(rules)}`)
-			} else
-			{
-				lines.push(
-					"note: no matching rule is visible to this plugin; the decision may come from a session-scoped or saved rule.",
-				)
+				if (rules.length > 0) lines.push(`rule: ${JSON.stringify(rules)}`)
+				const reason = evidence.reason ?? evidence.message
+				if (reason) lines.push(`reason: ${reason}`)
 			}
-
-			lines.push(`effective: ${evaluation.effect}`)
-			for (const verdict of evaluation.verdicts) lines.push(`verdict: ${formatPermissionVerdict(verdict)}`)
-
-			const reason = evidence.reason ?? (trigger === EnumRejectionTrigger.DENY ? evidence.message : undefined)
-			if (reason) lines.push(`reason: ${reason}`)
-			if (observation?.message) lines.push(`evaluation: ${observation.message}`)
-			/** 拒絕原因與使用者回饋同時保留：前者回答「哪條規則擋下」，後者回答「使用者要怎麼改」 */
+			/** 使用者回饋回答「要怎麼改」，不因訊息瘦身而捨棄 */
 			if (evidence.feedback) lines.push(`feedback: ${evidence.feedback}`)
+			/** 未知拒絕沒有規則可指認，評估效果是僅存的線索 */
+			if (trigger === EnumRejectionTrigger.UNKNOWN) lines.push(`effective: ${evaluation.effect}`)
 
 			return new Tool.Error({
 				message: lines.join("\n"),
