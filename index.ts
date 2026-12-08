@@ -64,6 +64,17 @@ enum EnumOutputFormat
 	LIST = "list",
 }
 
+/** 目錄忽略原因 (Ignore Reason)：指出搜尋目標被忽略規則 (Ignore Rule) 攔下的種類 */
+enum EnumIgnoreReason
+{
+	/** 版本控制 (VCS) 中繼資料目錄 `.git` 一律排除 */
+	VCS = "vcs",
+	/** 未指定 hidden 時，點開頭 (Dot Path) 目錄不搜尋 */
+	HIDDEN = "hidden",
+	/** 命中呼叫端提供的排除樣式 (Exclude Pattern) */
+	EXCLUDE = "exclude",
+}
+
 /** `myglob` 工具輸入 (Tool Input) */
 interface IMyGlobInput
 {
@@ -186,6 +197,7 @@ async function* search(
 					: ["**/.git/**", "**/.*"]),
 				...exclude,
 			],
+			unique: true,
 		})
 		/**
 		 * fast-glob 的型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
@@ -210,6 +222,67 @@ const isOutsideLocation = (root: string, location: string): boolean =>
 {
 	const relative = path.relative(location, root)
 	return relative !== "" && (relative.startsWith("..") || path.isAbsolute(relative))
+}
+
+/**
+ * 取得樣式的靜態目錄前綴 (Static Directory Prefix)：
+ * 逐區段 (Segment) 累積至第一個含萬用字元 (Magic) 的區段為止；
+ * 區段之後屬比對語意，無法視為具體目錄。
+ */
+const literalDirectoryPrefix = (pattern: string): string =>
+{
+	const literal: string[] = []
+	for (const segment of pattern.split(/[/\\]/))
+	{
+		if (!segment || /[*?[\]{}()!+@]/.test(segment)) break
+		literal.push(segment)
+	}
+	return literal.join("/")
+}
+
+/** 目錄忽略原因的對外說明 (Detail)：回報可據以修正的具體理由 */
+const IGNORE_REASON_DETAIL: Record<EnumIgnoreReason, string> =
+{
+	[EnumIgnoreReason.VCS]: "the .git directory is always excluded",
+	[EnumIgnoreReason.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
+	[EnumIgnoreReason.EXCLUDE]: "the directory matches an exclude pattern",
+}
+
+/**
+ * 判斷搜尋目標目錄 (Target Directory) 是否落在忽略區域 (Ignored Region)：
+ * 以 Location 相對路徑的區段攔截 `.git` 與點開頭 (Dot Path) 目錄，
+ * 再以搜尋根目錄 (Root) 相對路徑比對呼叫端的排除樣式 (Exclude Pattern)。
+ */
+const ignoreReasonOf = (
+	location: string,
+	root: string,
+	target: string,
+	hidden: boolean,
+	excludes: readonly string[],
+): EnumIgnoreReason | undefined =>
+{
+	const segments = toPosixRelative(location, target).split("/")
+	if (segments.some((segment) => segment === ".git")) return EnumIgnoreReason.VCS
+	if (!hidden && segments.some((segment) => segment.startsWith(".") && segment !== "." && segment !== ".."))
+	{
+		return EnumIgnoreReason.HIDDEN
+	}
+	if (excludes.length > 0)
+	{
+		const relative = toPosixRelative(root, target)
+		/**
+		 * 目錄本身與其內容 (Contents) 分開比對：
+		 * `dir/**` 這類樣式不覆蓋目錄本身，故再以 `<relative>/**` 攔截
+		 * 「僅內容被排除、目錄本身仍可被指名」的情況。
+		 */
+		const excluded = excludes.some((pattern) =>
+		{
+			const tester = picomatch(pattern, { dot: true, nonegate: true })
+			return tester(relative) || tester(`${relative}/**`)
+		})
+		if (excluded) return EnumIgnoreReason.EXCLUDE
+	}
+	return undefined
 }
 
 /** 取得本次呼叫可用的回傳上限，無效值退回內建 glob 的預設值 */
@@ -459,6 +532,34 @@ export default Plugin.define({
 					const stats = await stat(root).catch(() => undefined)
 					if (!stats) throw new Error(`Search path does not exist: ${searchPath}`)
 					if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`)
+
+					/**
+					 * 搜尋目標落在忽略區域 (Ignored Region) 時直接拋錯：
+					 * 回傳 0 筆無法區分「無符合項目」與「目錄被忽略」，
+					 * 明確錯誤讓呼叫端改用 hidden 或改搜其他路徑。
+					 */
+					const assertSearchable = (target: string, label: string): void =>
+					{
+						const reason = ignoreReasonOf(ctx.location.directory, root, target, hidden, excludes)
+						if (reason)
+						{
+							throw new Error(`Search path is ignored: ${label} (${IGNORE_REASON_DETAIL[reason]})`)
+						}
+					}
+					assertSearchable(root, searchPath)
+					/**
+					 * 樣式的靜態目錄前綴 (Static Directory Prefix) 同樣視為搜尋目標：
+					 * 樣式直接指向被忽略的目錄時，比對階段只會靜默回 0 筆，先於此攔截。
+					 */
+					for (const pattern of patterns)
+					{
+						const prefix = literalDirectoryPrefix(pattern)
+						if (!prefix) continue
+						const label = path.isAbsolute(prefix)
+							? prefix
+							: searchPath === "." ? prefix : `${searchPath}/${prefix}`
+						assertSearchable(path.resolve(root, prefix), label)
+					}
 
 					/**
 					 * 兩道閘門與內建 glob 同序：
