@@ -423,20 +423,26 @@ export default Plugin.define({
 					const sorted = found.sort()
 					/**
 					 * 內容 (Content) 排列：第一行為搜尋目錄 (Cwd)，
-					 * 其後為相對 Cwd 的正斜線路徑 (Posix Relative Path)，尾端回報總檔案數 (Total)。
+					 * 其後為相對 Cwd 的正斜線路徑 (Posix Relative Path)。
+					 * 總檔案數 (Total) 僅在未截斷時附加，截斷時改由截斷訊息表達，避免多餘內容；
+					 * 以括號 (Parentheses) 包覆，標示此行不屬於路徑清單的一項。
 					 */
 					const relative = sorted.map((absolute) => toPosixRelative(root, absolute))
 					const lines = [
 						root.split(path.sep).join("/"),
 						'---',
 						...relative,
-						`total: ${relative.length} files`,
 					]
 					if (truncated)
+					{
 						lines.push(
 							"",
 							`(Results are truncated: showing first ${relative.length} results. Consider using a more specific path or pattern.)`,
 						)
+					} else
+					{
+						lines.push(`(total: ${relative.length} files)`)
+					}
 
 					return {
 						output: sorted.map((absolute) => ({
