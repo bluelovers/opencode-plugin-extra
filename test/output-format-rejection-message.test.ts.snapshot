@@ -1,0 +1,11 @@
+exports[`formatRejectionMessage > ask rejection surfaces the feedback without rule details 1`] = `
+"permission ask rejected.\\naction: external_directory\\nresources: [\\"/outside/plugins\\"]\\nfeedback: abc"
+`;
+
+exports[`formatRejectionMessage > deny rejection names the matched rule and the reason 1`] = `
+"denied by rule.\\naction: glob\\nresources: [\\"*/node_modules*\\",\\".\\"]\\nrules: [{\\"action\\":\\"glob\\",\\"resource\\":\\"*/node_modules*\\",\\"effect\\":\\"deny\\"}]\\nreason: Permission denied: glob"
+`;
+
+exports[`formatRejectionMessage > unknown rejection falls back to the effective permission value 1`] = `
+"permission not allowed.\\naction: glob\\nresources: [\\"**\\"]\\neffective: deny"
+`;

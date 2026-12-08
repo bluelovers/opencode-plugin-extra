@@ -20,6 +20,13 @@ import {
 	readPermissionLayers,
 } from "./lib/effective-value/effective-value.js"
 import type { IPermissionRule } from "./lib/effective-value/effective-value.js"
+import {
+	EnumOutputFormat,
+	EnumRejectionTrigger,
+	formatRejectionMessage,
+	formatSearchContent,
+	toPosixRelative,
+} from "./lib/output-format.js"
 
 /** 權限動作 (Permission Action)：沿用內建 glob 的 action，使規則集完全共用 */
 const GLOB_ACTION = "glob"
@@ -32,36 +39,6 @@ const DEFAULT_SEARCH_LIMIT = 100
 
 /** `myglob` 的輸出結構 (Output Schema)：以相對 Location 的正斜路徑回傳符合項目 */
 const MyGlobOutputSchema = Schema.Array(Schema.Struct({ path: Schema.String }))
-
-/**
- * 拒絕觸發狀態 (Rejection Trigger)：
- * 指出 `permission.assert` 的拒絕由哪種權限評估效果 (Permission Effect) 觸發。
- *
- * `ASK` / `DENY` 沿用權限系統的效果詞彙；`UNKNOWN` 用於評估觀察缺席時的回報。
- */
-enum EnumRejectionTrigger
-{
-	/** 使用者在 ask 提示上拒絕 */
-	ASK = "ask",
-	/** deny 規則直接命中 */
-	DENY = "deny",
-	/** 無可對照的評估觀察 (Permission Observation) */
-	UNKNOWN = "unknown",
-}
-
-/**
- * 輸出格式 (Output Format)：控制回傳文字 (Content) 的排列方式。
- *
- * `REPORT` 為結構化報告 (Structured Report)，附搜尋目錄、分隔線與總數；
- * `LIST` 為純路徑清單 (Plain Path List)，絕對路徑逐行排列，便於機器直接解析。
- */
-enum EnumOutputFormat
-{
-	/** 結構化報告 (Structured Report) */
-	REPORT = "report",
-	/** 純路徑清單 (Plain Path List) */
-	LIST = "list",
-}
 
 /** 目錄忽略原因 (Ignore Reason)：指出搜尋目標被忽略規則 (Ignore Rule) 攔下的種類 */
 enum EnumIgnoreReason
@@ -222,13 +199,6 @@ async function* search(root: string, options: ISearchOptions): AsyncGenerator<En
 	}
 }
 
-/**
- * 將路徑轉為相對 base 的正斜線形式 (Posix Relative Path)：
- * 樣式比對與輸出共用同一套路徑正規化，避免平台分隔符差異各自處理。
- */
-const toPosixRelative = (base: string, target: string): string =>
-	path.relative(base, target).split(path.sep).join("/")
-
 /** 判斷搜尋根目錄是否落在 Location 目錄之外，據以觸發外部目錄授權 (External Directory Authorization) */
 const isOutsideLocation = (root: string, location: string): boolean =>
 {
@@ -351,14 +321,20 @@ export default Plugin.define({
 		): Promise<Tool.Error> =>
 		{
 			const evidence = readEvidence(error)
-			/** 回饋只可能來自 ask 被拒絕，可據此在評估觀察缺席時仍正確標示 trigger */
-			const trigger =
-				observation?.effect ??
-				(evidence.feedback
+			/**
+			 * 觸發狀態優先採評估回報的 ask / deny，其餘效果與觀察缺席時，
+			 * 以回饋（ask 被拒）與命中規則（deny）推定，未預期字串不直接進訊息。
+			 */
+			const trigger: EnumRejectionTrigger =
+				observation?.effect === EnumRejectionTrigger.ASK
 					? EnumRejectionTrigger.ASK
-					: evidence.rules.length > 0
+					: observation?.effect === EnumRejectionTrigger.DENY
 						? EnumRejectionTrigger.DENY
-						: EnumRejectionTrigger.UNKNOWN)
+						: evidence.feedback
+							? EnumRejectionTrigger.ASK
+							: evidence.rules.length > 0
+								? EnumRejectionTrigger.DENY
+								: EnumRejectionTrigger.UNKNOWN
 
 			/**
 			 * 分層求值 (Layered Evaluation) 與可見規則集來自同一批來源，
@@ -379,37 +355,16 @@ export default Plugin.define({
 			if (rules.length === 0) rules = verdictRules
 			if (rules.length === 0) rules = evidence.rules
 
-			/** 標頭只標示拒絕種類，動作細節交給隨後的 `action` 行，避免同資訊出現兩次 */
-			const headline =
-				trigger === EnumRejectionTrigger.ASK
-					? "permission ask rejected."
-					: trigger === EnumRejectionTrigger.DENY
-						? "denied by rule."
-						: "permission not allowed."
-
-			/**
-			 * 訊息只保留標頭與可修正欄位 (Actionable Field)：
-			 * 觸發方式 (Trigger) 由標頭表達、層級求值 (Layered Evaluation) 細節保留在 metadata，
-			 * 避免逐行列出與標頭重複的評估資訊淹沒拒絕重點。
-			 */
-			const lines = [
-				headline,
-				`action: ${action}`,
-				`resources: ${JSON.stringify(resources)}`,
-			]
-			if (trigger === EnumRejectionTrigger.DENY)
-			{
-				if (rules.length > 0) lines.push(`rule: ${JSON.stringify(rules)}`)
-				const reason = evidence.reason ?? evidence.message
-				if (reason) lines.push(`reason: ${reason}`)
-			}
-			/** 使用者回饋回答「要怎麼改」，不因訊息瘦身而捨棄 */
-			if (evidence.feedback) lines.push(`feedback: ${evidence.feedback}`)
-			/** 未知拒絕沒有規則可指認，評估效果是僅存的線索 */
-			if (trigger === EnumRejectionTrigger.UNKNOWN) lines.push(`effective: ${evaluation.effect}`)
-
 			return new Tool.Error({
-				message: lines.join("\n"),
+				message: formatRejectionMessage({
+					trigger,
+					action,
+					resources,
+					rules,
+					reason: evidence.reason ?? evidence.message,
+					feedback: evidence.feedback,
+					effective: evaluation.effect,
+				}),
 				error: asRecord(error)["error"],
 				metadata: {
 					action,
@@ -618,42 +573,11 @@ export default Plugin.define({
 						found.push(absolute.path)
 					}
 					const sorted = found.sort()
-					/**
-					 * 內容 (Content) 排列依輸出格式 (Output Format) 分流：
-					 * `report` 為搜尋目錄 (Cwd)、分隔線與相對 Cwd 的正斜線路徑 (Posix Relative Path)，
-					 * 總檔案數 (Total) 僅在未截斷時以括號 (Parentheses) 包覆附加，標示其不屬路徑清單；
-					 * `list` 為絕對路徑 (Absolute Path) 逐行排列且不附加總數，維持清單可直接解析。
-					 * 截斷 (Truncated) 訊息兩格式皆保留，讓呼叫端得知結果不完整；
-					 * 無符合項目時兩格式皆顯示 `No files found`，與內建 glob 的零結果訊息一致。
-					 */
-					const relative = sorted.map((absolute) => toPosixRelative(root, absolute))
-					const lines: string[] =
-						format === EnumOutputFormat.LIST
-							? sorted.map((absolute) => absolute.split(path.sep).join("/"))
-							: [
-								root.split(path.sep).join("/"),
-								'---',
-								...relative,
-							]
-					if (truncated)
-					{
-						lines.push(
-							"",
-							`(Results are truncated: showing first ${relative.length} results. Consider using a more specific path or pattern.)`,
-						)
-					} else if (relative.length === 0)
-					{
-						lines.push("No files found")
-					} else if (format !== EnumOutputFormat.LIST)
-					{
-						lines.push(`(total: ${relative.length} files)`)
-					}
-
 					return {
 						output: sorted.map((absolute) => ({
 							path: toPosixRelative(ctx.location.directory, absolute),
 						})),
-						content: lines.join("\n"),
+						content: formatSearchContent({ root, paths: sorted, truncated, format }),
 						metadata: { count: sorted.length, truncated },
 					}
 				},

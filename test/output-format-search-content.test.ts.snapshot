@@ -1,0 +1,15 @@
+exports[`formatSearchContent > list output contains only absolute paths without decoration 1`] = `
+"/project/src/a.ts\\n/project/src/b.ts"
+`;
+
+exports[`formatSearchContent > report output says No files found when nothing matches 1`] = `
+"/project\\n---\\nNo files found"
+`;
+
+exports[`formatSearchContent > report output starts with the search root and reports the total 1`] = `
+"/project\\n---\\nsrc/a.ts\\nsrc/b.ts\\n(total: 2 files)"
+`;
+
+exports[`formatSearchContent > truncated report appends the truncation notice instead of a total 1`] = `
+"/project\\n---\\nsrc/a.ts\\n\\n(Results are truncated: showing first 1 results. Consider using a more specific path or pattern.)"
+`;
