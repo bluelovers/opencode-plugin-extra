@@ -379,12 +379,13 @@ export default Plugin.define({
 			if (rules.length === 0) rules = verdictRules
 			if (rules.length === 0) rules = evidence.rules
 
+			/** 標頭只標示拒絕種類，動作細節交給隨後的 `action` 行，避免同資訊出現兩次 */
 			const headline =
 				trigger === EnumRejectionTrigger.ASK
-					? "myglob did not run: the permission prompt was rejected."
+					? "permission ask rejected."
 					: trigger === EnumRejectionTrigger.DENY
-						? `myglob was blocked by a permission deny rule for action "${action}".`
-						: `myglob did not run: permission did not allow action "${action}".`
+						? "denied by rule."
+						: "permission not allowed."
 
 			/**
 			 * 訊息只保留標頭與可修正欄位 (Actionable Field)：
