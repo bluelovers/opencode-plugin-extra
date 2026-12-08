@@ -12,6 +12,7 @@ import { Schema } from "effect"
 import { Entry, globStream } from "fast-glob"
 import { stat } from "node:fs/promises"
 import path from "node:path"
+import picomatch from "picomatch"
 import {
 	asRecord,
 	effectivePermission,
@@ -114,52 +115,17 @@ const readEvidence = (error: Tool.Error): IRejectionEvidence =>
 }
 
 /**
- * 將權限規則樣式編譯為錨定正規表示式 (Anchored RegExp)：
- * `**` 跨越路徑分隔符 (Path Separator)、`*` 只比對單一路徑段、`?` 比對單一字元，
- * 其餘字元一律轉義，使權限萬用字元樣式 (Wildcard Pattern) 共用同一套比對規則。
- */
-const compilePatternToRegExp = (pattern: string): RegExp =>
-{
-	let source = ""
-	let index = 0
-	while (index < pattern.length)
-	{
-		const char = pattern.charAt(index)
-
-		if (char === "*" && pattern.charAt(index + 1) === "*")
-		{
-			source += ".*"
-			index += 2
-			continue
-		}
-		if (char === "*")
-		{
-			source += "[^/]*"
-			index += 1
-			continue
-		}
-		if (char === "?")
-		{
-			source += "[^/]"
-			index += 1
-			continue
-		}
-
-		source += char.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
-		index += 1
-	}
-	return new RegExp(`^${source}$`)
-}
-
-/**
  * 判斷規則是否命中本次請求；
+ * 萬用字元樣式 (Wildcard Pattern) 交由 `picomatch` 比對，與搜尋樣式共用同一套比對語意：
+ * `dot` 使樣式可命中點開頭路徑段，`nonegate` 將前置 `!` 視為字面 (Literal) 而非否定 (Negate)，
+ * 讓規則資源一律按完整路徑 (Full Path) 比對。
  * 僅用於產出拒絕說明，真正的授權判定始終交由 `permission.assert`。
  */
 const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly string[]): boolean =>
 {
 	if (rule.action !== action && rule.action !== "*") return false
-	const matcher = compilePatternToRegExp(rule.resource)
-	return resources.some((resource) => matcher.test(resource))
+	const matcher = picomatch(rule.resource, { dot: true, nonegate: true })
+	return resources.some((resource) => matcher(resource))
 }
 
 /**
