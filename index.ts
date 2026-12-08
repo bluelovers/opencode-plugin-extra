@@ -125,6 +125,21 @@ interface IPermissionContext
 	readonly agent: Agent.ID
 }
 
+/** `search` 的搜尋選項 (Search Options)：樣式、過濾與深度收斂為單一具名結構，避免參數列持續增長 */
+interface ISearchOptions
+{
+	/** 要比對的樣式 (Pattern)；輸入已收斂為字串陣列 */
+	readonly patterns: string[]
+	/** 要排除的樣式 (Exclude Pattern) */
+	readonly excludes: readonly string[]
+	/** 是否納入點開頭 (Dotfile) 項目 */
+	readonly hidden: boolean
+	/** 是否追隨符號連結 (Symbolic Link) */
+	readonly follow: boolean
+	/** 目錄深度 (Depth) 上限；未指定表示不設限 */
+	readonly deep: number | undefined
+}
+
 /** 只有 `Tool.Error` 可改寫為帶規則說明的拒絕；純拒絕 (Plain Rejection) 必須原樣上拋以結束 step */
 const isToolError = (value: unknown): value is Tool.Error => asRecord(value)["_tag"] === "Tool.Error"
 
@@ -177,18 +192,12 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(
-	root: string,
-	pattern: string | readonly string[],
-	exclude: readonly string[],
-	hidden: boolean,
-	follow: boolean,
-	deep: number | undefined,
-): AsyncGenerator<Entry>
+async function* search(root: string, options: ISearchOptions): AsyncGenerator<Entry>
 {
+	const { patterns, excludes, hidden, follow, deep } = options
 	try
 	{
-		const stream = globStream(pattern as string[], {
+		const stream = globStream(patterns, {
 			cwd: root,
 			absolute: true,
 			...(deep === undefined ? {} : { deep }),
@@ -201,7 +210,7 @@ async function* search(
 				...(hidden
 					? ["**/.git/**"]
 					: ["**/.git/**", "**/.*"]),
-				...exclude,
+				...excludes,
 			],
 			unique: true,
 		})
@@ -212,7 +221,7 @@ async function* search(
 		for await (const entry of stream as unknown as AsyncIterable<Entry>) yield entry
 	} catch (error)
 	{
-		throw new Error(`Invalid glob in pattern ${pattern}: ${String(error)}`)
+		throw new Error(`Invalid glob in pattern ${patterns.join(", ")}: ${String(error)}`)
 	}
 }
 
@@ -604,7 +613,7 @@ export default Plugin.define({
 					 */
 					const found: string[] = []
 					let truncated = false
-					for await (const absolute of search(root, patterns, excludes, hidden, follow, deep))
+					for await (const absolute of search(root, { patterns, excludes, hidden, follow, deep }))
 					{
 						/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 						if (found.length >= limit)
