@@ -629,7 +629,8 @@ export default Plugin.define({
 					 * `report` 為搜尋目錄 (Cwd)、分隔線與相對 Cwd 的正斜線路徑 (Posix Relative Path)，
 					 * 總檔案數 (Total) 僅在未截斷時以括號 (Parentheses) 包覆附加，標示其不屬路徑清單；
 					 * `list` 為絕對路徑 (Absolute Path) 逐行排列且不附加總數，維持清單可直接解析。
-					 * 截斷 (Truncated) 訊息兩格式皆保留，讓呼叫端得知結果不完整。
+					 * 截斷 (Truncated) 訊息兩格式皆保留，讓呼叫端得知結果不完整；
+					 * 無符合項目時兩格式皆顯示 `No files found`，與內建 glob 的零結果訊息一致。
 					 */
 					const relative = sorted.map((absolute) => toPosixRelative(root, absolute))
 					const lines: string[] =
@@ -646,6 +647,9 @@ export default Plugin.define({
 							"",
 							`(Results are truncated: showing first ${relative.length} results. Consider using a more specific path or pattern.)`,
 						)
+					} else if (relative.length === 0)
+					{
+						lines.push("No files found")
 					} else if (format !== EnumOutputFormat.LIST)
 					{
 						lines.push(`(total: ${relative.length} files)`)
