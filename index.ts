@@ -29,6 +29,7 @@ import {
 } from "./lib/output-format.js"
 import { DEFAULT_SEARCH_LIMIT, OPENCODE_GLOB_ACTION, OPENCODE_EXTERNAL_DIRECTORY_ACTION } from './lib/types/opencode-const.js'
 import { PLUGIN_ID, TOOL_NAME_MYGLOB } from './lib/types/plugin-const.js'
+import { IOpenCodeToolError } from './lib/types/opencode.js'
 
 /** `myglob` 的輸出結構 (Output Schema)：以相對 Location 的正斜路徑回傳符合項目 */
 const MyGlobOutputSchema = Schema.Array(Schema.Struct({ path: Schema.String }))
@@ -78,6 +79,17 @@ interface IRejectionEvidence
 	readonly feedback?: string
 }
 
+/** 拒絕錯誤的外層欄位 (Rejection Error Fields)：`Tool.Error` 上可讀取的候選事實，收斂前一律為 `unknown` */
+interface IRejectionErrorFields
+{
+	/** 內嵌的錯誤詳情 (Error Detail)；deny 的 `BlockedError` 掛在此處 */
+	readonly error?: unknown
+	/** 拒絕錯誤自帶的規則 (Rule) */
+	readonly rules?: unknown
+	/** 最外層拒絕訊息 (Message) */
+	readonly message?: unknown
+}
+
 /** 權限評估觀察 (Permission Observation)：記錄某次呼叫的評估效果，用以指出 ask 由哪次評估觸發 */
 interface IPermissionObservation
 {
@@ -108,14 +120,14 @@ interface ISearchOptions
 }
 
 /** 只有 `Tool.Error` 可改寫為帶規則說明的拒絕；純拒絕 (Plain Rejection) 必須原樣上拋以結束 step */
-const isToolError = (value: unknown): value is Tool.Error => asRecord(value)["_tag"] === "Tool.Error"
+const isToolError = (value: unknown): value is IOpenCodeToolError => asRecord<IOpenCodeToolError>(value)["_tag"] === "Tool.Error"
 
 /**
  * 從 `permission.assert` 拒絕時拋出的 `Tool.Error` 提取命中資訊：
  * deny 的 `BlockedError` 會把 `rules` 與 `reason` 掛在 `Tool.Error.error`，
  * ask 被拒絕且附回饋時則是 `CorrectedError.feedback`，由 host 複製到最外層訊息。
  */
-const readEvidence = (error: Tool.Error): IRejectionEvidence =>
+const readEvidence = (error: IOpenCodeToolError): IRejectionEvidence =>
 {
 	const outer = asRecord(error)
 	const detail = asRecord<IRejectionEvidence>(outer["error"])

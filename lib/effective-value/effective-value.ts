@@ -97,7 +97,7 @@ const PATH_ACTIONS = new Set(["external_directory", "read", "edit"])
 const EFFECT_RANK: Record<IPermissionEffect, number> = { allow: 0, ask: 1, deny: 2 }
 
 /** 將未知值收斂為物件 (Record)，供外部回傳值的防禦性取值使用 */
-export function asRecord<const T extends object>(value: unknown): T
+export function asRecord<const T extends object>(value: unknown & {} | T): T
 {
 	return typeof value === "object" && value !== null ? (value as T) : {} as T
 }

@@ -9,10 +9,13 @@ declare namespace NodeJS {
 	/** 處理器環境接口定義 / Definition of the handler environment interface */
 	interface ProcessEnv
 	{
-		/** TSDX 輸出格式（來自全局類型）/ TSDX output format (from global type) */
+		/** TSDX 輸出格式（來自全局類型）*/
 		TSDX_FORMAT?: typeof __TSDX_FORMAT__;
 
-		/** 當前運行環境，例如 'test', 'development' 或 'production' / Current running environment, e.g., 'test', 'development' or 'production' */
+		/** 當前運行環境，例如 'test', 'development' 或 'production' */
 		NODE_ENV?: string | 'test' | 'development' | 'production';
+
+		/** OpenCode 設定目錄路徑 */
+		OPENCODE_CONFIG_DIR?: string;
 	}
 }

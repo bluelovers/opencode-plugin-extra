@@ -53,9 +53,9 @@ export const MESSAGE_TEXT =
 	{
 		headline:
 		{
-			ask: "permission ask rejected.",
-			deny: "denied by rule.",
-			unknown: "permission not allowed.",
+			[EnumRejectionTrigger.ASK]: "permission ask rejected.",
+			[EnumRejectionTrigger.DENY]: "denied by rule.",
+			[EnumRejectionTrigger.UNKNOWN]: "permission not allowed.",
 		},
 		action: "action",
 		resources: "resources",
@@ -101,13 +101,11 @@ export interface IRejectionMessageInput
  */
 export const formatRejectionMessage = (input: IRejectionMessageInput): string =>
 {
-	/** 標頭只標示拒絕種類，動作細節交給隨後的 `action` 行，避免同資訊出現兩次 */
-	const headline =
-		input.trigger === EnumRejectionTrigger.ASK
-			? MESSAGE_TEXT.rejection.headline.ask
-			: input.trigger === EnumRejectionTrigger.DENY
-				? MESSAGE_TEXT.rejection.headline.deny
-				: MESSAGE_TEXT.rejection.headline.unknown
+	/**
+	 * 標頭只標示拒絕種類，動作細節交給隨後的 `action` 行，避免同資訊出現兩次。
+	 * 標頭以 `EnumRejectionTrigger` 索引，新增觸發狀態時由型別強制補上對應文案。
+	 */
+	const headline = MESSAGE_TEXT.rejection.headline[input.trigger]
 
 	const lines = [
 		headline,
