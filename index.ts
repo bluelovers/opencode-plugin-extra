@@ -50,11 +50,27 @@ enum EnumRejectionTrigger
 	UNKNOWN = "unknown",
 }
 
+/**
+ * 輸出格式 (Output Format)：控制回傳文字 (Content) 的排列方式。
+ *
+ * `REPORT` 為結構化報告 (Structured Report)，附搜尋目錄、分隔線與總數；
+ * `LIST` 為純路徑清單 (Plain Path List)，絕對路徑逐行排列，便於機器直接解析。
+ */
+enum EnumOutputFormat
+{
+	/** 結構化報告 (Structured Report) */
+	REPORT = "report",
+	/** 純路徑清單 (Plain Path List) */
+	LIST = "list",
+}
+
 /** `myglob` 工具輸入 (Tool Input) */
 interface IMyGlobInput
 {
-	/** 要比對的 glob 樣式 (Glob Pattern) */
-	readonly pattern: string
+	/** 要比對的 glob 樣式 (Glob Pattern)；字串或樣式陣列，命中任一項即納入 */
+	readonly pattern: string | readonly string[]
+	/** 要排除的樣式 (Exclude Pattern)；字串或樣式陣列，命中任一項即不回傳 */
+	readonly exclude?: string | readonly string[]
 	/** 搜尋起始目錄；未指定時使用目前工作目錄 */
 	readonly path?: string
 	/** 是否納入點開頭 (Dotfile) 項目；預設不納入 */
@@ -63,6 +79,8 @@ interface IMyGlobInput
 	readonly follow?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
+	/** 回傳文字的輸出格式 (Output Format)；未指定時使用結構化報告 (Report) */
+	readonly format?: EnumOutputFormat
 }
 
 /** 拒絕命中資訊 (Rejection Evidence)：供拒絕訊息標示命中的規則與判定結果 */
@@ -140,12 +158,14 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
  * 排除規則與內建 glob 的 ripgrep 參數對齊：`.git` 目錄一律排除；
  * 未指定 `hidden` 時另以明確負向樣式排除點路徑 (Dot Path)，
  * 使顯式以點開頭的正向樣式不會覆寫隱藏檔過濾，並在套用上限前先縮小結果集。
+ * 呼叫端的排除樣式 (Exclude Pattern) 追加在固定規則之後，命中任一項即不回傳。
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
 async function* search(
 	root: string,
 	pattern: string | readonly string[],
+	exclude: readonly string[],
 	hidden: boolean,
 	follow: boolean,
 ): AsyncGenerator<Entry>
@@ -160,11 +180,11 @@ async function* search(
 			followSymbolicLinks: follow,
 			suppressErrors: true,
 			objectMode: true,
-			ignore: hidden ? [
-				"**/.git/**"
-			] : [
-				"**/.git/**",
-				"**/.*"
+			ignore: [
+				...(hidden
+					? ["**/.git/**"]
+					: ["**/.git/**", "**/.*"]),
+				...exclude,
 			],
 		})
 		/**
@@ -195,6 +215,21 @@ const isOutsideLocation = (root: string, location: string): boolean =>
 /** 取得本次呼叫可用的回傳上限，無效值退回內建 glob 的預設值 */
 const resolveLimit = (value: unknown): number =>
 	typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_SEARCH_LIMIT
+
+/**
+ * 將輸入值收斂為樣式清單 (Pattern List)：
+ * 字串包成單元素陣列，陣列過濾非字串項目，其餘形態回傳空陣列。
+ */
+const normalizePatterns = (value: unknown): string[] =>
+	typeof value === "string"
+		? [value]
+		: Array.isArray(value)
+			? value.filter((item): item is string => typeof item === "string")
+			: []
+
+/** 取得本次呼叫的輸出格式 (Output Format)；未指定或非清單格式時退回結構化報告 (Report) */
+const resolveFormat = (value: unknown): EnumOutputFormat =>
+	value === EnumOutputFormat.LIST ? EnumOutputFormat.LIST : EnumOutputFormat.REPORT
 
 export default Plugin.define({
 	id: "myglob",
@@ -319,7 +354,26 @@ export default Plugin.define({
 				input: {
 					type: "object",
 					properties: {
-						pattern: { type: "string", description: "Glob pattern to match files against" },
+						pattern: {
+							anyOf: [
+								{ type: "string", description: "Glob pattern to match files against" },
+								{
+									type: "array",
+									items: { type: "string" },
+									description: "Glob patterns to match files against; a path matching any pattern is matched.",
+								},
+							],
+						},
+						exclude: {
+							anyOf: [
+								{ type: "string", description: "Glob pattern to exclude from the results" },
+								{
+									type: "array",
+									items: { type: "string" },
+									description: "Glob patterns to exclude from the results; a path matching any pattern is excluded.",
+								},
+							],
+						},
 						path: {
 							type: "string",
 							description: "Directory to search. Defaults to the current working directory.",
@@ -329,6 +383,12 @@ export default Plugin.define({
 						limit: {
 							type: "number",
 							description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
+						},
+						format: {
+							type: "string",
+							enum: [EnumOutputFormat.REPORT, EnumOutputFormat.LIST],
+							description:
+								`Result text format: "${EnumOutputFormat.REPORT}" (search directory, separator, relative paths, total; default) or "${EnumOutputFormat.LIST}" (absolute paths, one per line).`,
 						},
 					},
 					required: ["pattern"],
@@ -345,7 +405,15 @@ export default Plugin.define({
 					const hidden = input.hidden ?? false
 					const follow = input.follow ?? false
 					const limit = resolveLimit(input.limit)
-					const resources = [input.pattern, searchPath]
+					const format = resolveFormat(input.format)
+					/**
+					 * 樣式與排除樣式 (Pattern / Exclude) 都收斂為字串陣列 (String Array)；
+					 * pattern 沒有任何有效樣式時無從搜尋，直接報錯而非靜默回傳空結果。
+					 */
+					const patterns = normalizePatterns(input.pattern)
+					const excludes = normalizePatterns(input.exclude)
+					if (patterns.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.")
+					const resources = [...patterns, searchPath]
 					const callID = String(context.id)
 					const metadata = {
 						root: searchPath,
@@ -410,7 +478,7 @@ export default Plugin.define({
 					 */
 					const found: string[] = []
 					let truncated = false
-					for await (const absolute of search(root, input.pattern, hidden, follow))
+					for await (const absolute of search(root, patterns, excludes, hidden, follow))
 					{
 						/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 						if (found.length >= limit)
@@ -422,24 +490,28 @@ export default Plugin.define({
 					}
 					const sorted = found.sort()
 					/**
-					 * 內容 (Content) 排列：第一行為搜尋目錄 (Cwd)，
-					 * 其後為相對 Cwd 的正斜線路徑 (Posix Relative Path)。
-					 * 總檔案數 (Total) 僅在未截斷時附加，截斷時改由截斷訊息表達，避免多餘內容；
-					 * 以括號 (Parentheses) 包覆，標示此行不屬於路徑清單的一項。
+					 * 內容 (Content) 排列依輸出格式 (Output Format) 分流：
+					 * `report` 為搜尋目錄 (Cwd)、分隔線與相對 Cwd 的正斜線路徑 (Posix Relative Path)，
+					 * 總檔案數 (Total) 僅在未截斷時以括號 (Parentheses) 包覆附加，標示其不屬路徑清單；
+					 * `list` 為絕對路徑 (Absolute Path) 逐行排列且不附加總數，維持清單可直接解析。
+					 * 截斷 (Truncated) 訊息兩格式皆保留，讓呼叫端得知結果不完整。
 					 */
 					const relative = sorted.map((absolute) => toPosixRelative(root, absolute))
-					const lines = [
-						root.split(path.sep).join("/"),
-						'---',
-						...relative,
-					]
+					const lines: string[] =
+						format === EnumOutputFormat.LIST
+							? sorted.map((absolute) => absolute.split(path.sep).join("/"))
+							: [
+								root.split(path.sep).join("/"),
+								'---',
+								...relative,
+							]
 					if (truncated)
 					{
 						lines.push(
 							"",
 							`(Results are truncated: showing first ${relative.length} results. Consider using a more specific path or pattern.)`,
 						)
-					} else
+					} else if (format !== EnumOutputFormat.LIST)
 					{
 						lines.push(`(total: ${relative.length} files)`)
 					}
