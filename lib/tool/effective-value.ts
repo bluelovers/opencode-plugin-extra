@@ -28,6 +28,34 @@ const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
 /** 未指定要解析的欄位時，預設回報的頂層 key (Default Keys) */
 const DEFAULT_KEYS = ["permissions", "policies"]
 
+/**
+ * `effective_value` 的輸入結構 (Input Schema)：所有欄位皆可缺席，
+ * 描述 (Description) 以 `annotate` 掛在欄位自身的 schema 上，供工具層轉為欄位說明。
+ */
+const EffectiveValueInputSchema = Schema.Struct({
+	key: Schema.optional(
+		Schema.String.annotate({ description: "Single top-level configuration key to resolve." }),
+	),
+	keys: Schema.optional(
+		Schema.Array(Schema.String).annotate({
+			description: "Top-level keys to resolve. Defaults to permissions and policies.",
+		}),
+	),
+	action: Schema.optional(
+		Schema.String.annotate({ description: 'Permission action to evaluate, for example "glob" or "edit".' }),
+	),
+	resources: Schema.optional(
+		Schema.Array(Schema.String).annotate({
+			description: 'Resources evaluated against the action. Defaults to ["*"].',
+		}),
+	),
+	agent: Schema.optional(
+		Schema.String.annotate({
+			description: "Agent id whose permission rules are used. Defaults to the current session agent.",
+		}),
+	),
+})
+
 /** 輸出結構 (Output Schema)：值一律序列化為字串，避免結構隨設定欄位變動而失效 */
 const EffectiveValueOutputSchema = Schema.Struct({
 	sources: Schema.Array(Schema.String),
@@ -146,31 +174,7 @@ export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCode
 			"policy evaluation order (earliest loaded first), and the permission verdict for an action. " +
 			"Reads only the project and global opencode.json(c) documents.",
 		options: { codemode: true },
-		input: {
-			type: "object",
-			properties: {
-				key: { type: "string", description: "Single top-level configuration key to resolve." },
-				keys: {
-					type: "array",
-					items: { type: "string" },
-					description: "Top-level keys to resolve. Defaults to permissions and policies.",
-				},
-				action: {
-					type: "string",
-					description: 'Permission action to evaluate, for example "glob" or "edit".',
-				},
-				resources: {
-					type: "array",
-					items: { type: "string" },
-					description: 'Resources evaluated against the action. Defaults to ["*"].',
-				},
-				agent: {
-					type: "string",
-					description: "Agent id whose permission rules are used. Defaults to the current session agent.",
-				},
-			},
-			additionalProperties: false,
-		},
+		input: EffectiveValueInputSchema,
 		output: EffectiveValueOutputSchema,
 		execute: async (raw, context) =>
 		{

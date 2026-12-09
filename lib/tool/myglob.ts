@@ -36,6 +36,54 @@ import {
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
 import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition, type IOpenCodeToolError } from "../types/opencode.js"
 
+/**
+ * `myglob` 的輸入結構 (Input Schema)：
+ * 未包進 `Schema.optional` 的欄位即為必填，其餘欄位缺席時依各自的預設語意搜尋。
+ * 描述 (Description) 以 `annotate` 掛在欄位自身的 schema 上，供工具層轉為欄位說明。
+ */
+const MyGlobInputSchema = Schema.Struct({
+	pattern: Schema.Union([
+		Schema.String.annotate({ description: "Glob pattern to match files against" }),
+		Schema.Array(Schema.String).annotate({
+			description: "Glob patterns to match files against; a path matching any pattern is matched.",
+		}),
+	]),
+	exclude: Schema.optional(
+		Schema.Union([
+			Schema.String.annotate({ description: "Glob pattern to exclude from the results" }),
+			Schema.Array(Schema.String).annotate({
+				description: "Glob patterns to exclude from the results; a path matching any pattern is excluded.",
+			}),
+		]),
+	),
+	path: Schema.optional(
+		Schema.String.annotate({ description: "Directory to search. Defaults to the current working directory." }),
+	),
+	hidden: Schema.optional(
+		Schema.Boolean.annotate({ description: "Include hidden files and directories (default: false)." }),
+	),
+	follow: Schema.optional(
+		Schema.Boolean.annotate({ description: "Follow symbolic links (default: false)." }),
+	),
+	limit: Schema.optional(
+		Schema.Number.annotate({
+			description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
+		}),
+	),
+	deep: Schema.optional(
+		Schema.Number.annotate({
+			description:
+				"Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited).",
+		}),
+	),
+	format: Schema.optional(
+		Schema.Literals([EnumOutputFormat.REPORT, EnumOutputFormat.LIST]).annotate({
+			description:
+				`Result text format: "${EnumOutputFormat.REPORT}" (search directory, separator, relative paths, total; default) or "${EnumOutputFormat.LIST}" (absolute paths, one per line).`,
+		}),
+	),
+})
+
 /** `myglob` 的輸出結構 (Output Schema)：以相對 Location 的正斜路徑回傳符合項目 */
 const MyGlobOutputSchema = Schema.Array(Schema.Struct({ path: Schema.String }))
 
@@ -392,54 +440,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			permission: OPENCODE_GLOB_ACTION,
 			codemode: false,
 		},
-		input: {
-			type: "object",
-			properties: {
-				pattern: {
-					anyOf: [
-						{ type: "string", description: "Glob pattern to match files against" },
-						{
-							type: "array",
-							items: { type: "string" },
-							description: "Glob patterns to match files against; a path matching any pattern is matched.",
-						},
-					],
-				},
-				exclude: {
-					anyOf: [
-						{ type: "string", description: "Glob pattern to exclude from the results" },
-						{
-							type: "array",
-							items: { type: "string" },
-							description: "Glob patterns to exclude from the results; a path matching any pattern is excluded.",
-						},
-					],
-				},
-				path: {
-					type: "string",
-					description: "Directory to search. Defaults to the current working directory.",
-				},
-				hidden: { type: "boolean", description: "Include hidden files and directories (default: false)." },
-				follow: { type: "boolean", description: "Follow symbolic links (default: false)." },
-				limit: {
-					type: "number",
-					description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
-				},
-				deep: {
-					type: "number",
-					description:
-						"Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited).",
-				},
-				format: {
-					type: "string",
-					enum: [EnumOutputFormat.REPORT, EnumOutputFormat.LIST],
-					description:
-						`Result text format: "${EnumOutputFormat.REPORT}" (search directory, separator, relative paths, total; default) or "${EnumOutputFormat.LIST}" (absolute paths, one per line).`,
-				},
-			},
-			required: ["pattern"],
-			additionalProperties: false,
-		},
+		input: MyGlobInputSchema,
 		output: MyGlobOutputSchema,
 		execute: async (raw, context) =>
 		{
