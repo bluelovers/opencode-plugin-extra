@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
-import { Tool } from "@opencode/schema/tool"
+import { Execute, Tool } from "@opencode/schema/tool"
 import { Schema } from "effect"
+import { StandardSchemaV1 } from 'effect/StandardSchema'
 
 /**
  * @opencode/plugin/dist/promise/index.d.ts
@@ -28,6 +29,21 @@ export type IOpenCodeToolEditor = Parameters<Parameters<IOpenCodeToolDomain["tra
  * 供工具實作以具名型別宣告後回傳，保留 `execute` 參數的脈絡型別推斷。
  */
 export type IOpenCodeToolDefinition = Parameters<IOpenCodeToolEditor["add"]>[0]
+
+export type IOpenCodeToolContext = Parameters<IOpenCodeToolDefinition["execute"]>[1]
+
+type I_InputValue<S> = 0 extends 1 & S ? any : S extends Schema.Codec<infer A, any> ? A : S extends Partial<StandardSchemaV1<any, infer A>> ? A : unknown;
+
+export type IOpenCodeToolExecute<Input extends Tool.ValueSchema<any> = Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = Tool.ValueSchema<any> | undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output> = Execute<I_InputValue<Input> | I_InputValue<CMInput>, Output | CMOutput>
+
+export type I_OpenCodeToolDefinition<Input extends Tool.ValueSchema<any> = Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = Tool.ValueSchema<any> | undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output> = Omit<Tool.Info<Input, Output, CMInput, CMOutput>, "execute"> & {
+		readonly execute: (input: I_InputValue<Input>, context: IOpenCodeToolContext) => Promise<Tool.Result<Output | CMOutput>>;
+};
+
+export function typeOpenCodeToolDefinition<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>): I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>
+{
+	return tool;
+}
 
 /**
  * @opencode/schema/dist/tool.d.ts

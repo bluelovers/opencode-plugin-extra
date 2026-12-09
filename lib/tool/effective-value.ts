@@ -20,7 +20,7 @@ import {
 	readPermissionLayers,
 } from "../effective-value/effective-value.js"
 import type { IConfigEntry, IConfigInfo, IPermissionLayers } from "../effective-value/effective-value.js"
-import type { IOpenCodePluginContext, IOpenCodeToolDefinition } from "../types/opencode.js"
+import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition } from "../types/opencode.js"
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
@@ -139,7 +139,7 @@ const collectConfigEntries = async (directories: readonly string[]): Promise<ICo
 
 /** 建立 `effective_value` 的工具定義 (Tool Definition)：讀取來源與求值脈絡一律取自傳入的 `ctx` */
 export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCodeToolDefinition =>
-	({
+	(typeOpenCodeToolDefinition({
 		name: "effective_value",
 		description:
 			"Report effective configuration values: top-level keys (last defined document wins), " +
@@ -279,4 +279,4 @@ export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCode
 				metadata: { documents: collection.entries.length, keys: keys.length },
 			}
 		},
-	})
+	}))

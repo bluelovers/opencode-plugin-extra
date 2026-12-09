@@ -34,7 +34,7 @@ import {
 	OPENCODE_GLOB_ACTION,
 } from "../types/opencode-const.js"
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
-import type { IOpenCodePluginContext, IOpenCodeToolDefinition, IOpenCodeToolError } from "../types/opencode.js"
+import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition, type IOpenCodeToolError } from "../types/opencode.js"
 
 /** `myglob` 的輸出結構 (Output Schema)：以相對 Location 的正斜路徑回傳符合項目 */
 const MyGlobOutputSchema = Schema.Array(Schema.Struct({ path: Schema.String }))
@@ -384,7 +384,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 	 * packages/core/src/ripgrep.ts
 	 * packages/cli/script/ripgrep.ts
 	 */
-	const definition: IOpenCodeToolDefinition = {
+	const definition = typeOpenCodeToolDefinition({
 		name: TOOL_NAME_MYGLOB,
 		description:
 			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
@@ -581,7 +581,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 				metadata: { count: sorted.length, truncated },
 			}
 		},
-	}
+	})
 
 	return { definition, observations }
 }
