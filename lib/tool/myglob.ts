@@ -71,7 +71,7 @@ const MyGlobInputSchema = Schema.Struct({
 		Schema.Boolean.annotate({ description: "Include directories in the results (default: false)." }),
 	),
 	noShowFiles: Schema.optional(
-		Schema.Boolean.annotate({ description: "Include hidden files in the results (default: false)." }),
+		Schema.Boolean.annotate({ description: "Exclude files from the results (default: false)." }),
 	),
 	limit: Schema.optional(
 		Schema.Number.annotate({
@@ -121,7 +121,7 @@ interface IMyGlobInput extends ISchemaToType<typeof MyGlobInputSchema>
 	readonly follow?: boolean
 	/** 是否連同目錄 (Directory) 一併回傳；預設僅回傳檔案 */
 	readonly showDirectories?: boolean
-	/** 是否回傳隱藏檔 (Hidden File)；預設不回傳 */
+	/** 是否略過檔案 (File) 不予回傳；預設回傳檔案 */
 	readonly noShowFiles?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
@@ -228,7 +228,7 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(root: string, options: INormalizeSearchOptions): AsyncGenerator<Entry>
+async function* search(root: string, options: ISearchOptions): AsyncGenerator<Entry>
 {
 	const { pattern, exclude, hidden, follow, deep } = options
 	try
@@ -401,6 +401,32 @@ const resolveDeep = (value: unknown): number | undefined =>
 	typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined
 
 /**
+ * 將工具輸入 (Tool Input) 收斂為標準化搜尋選項 (Normalized Search Options)：
+ * 樣式與排除樣式 (Pattern / Exclude) 還原為字串陣列 (String Array)，
+ * 路徑的字面 "undefined" / "null" 與內建 glob 同樣視為未指定並退回目前工作目錄，
+ * 其餘欄位依各自的預設語意解析，呼叫端只消費已解析的結果。
+ */
+const normalizeSearchOptions = (input: IMyGlobInput): INormalizeSearchOptions =>
+{
+	/** 模型有時會把未傳入的欄位寫成字面 "undefined" / "null"，與內建 glob 同樣視為未指定 */
+	const { path, ...rest } = input
+	const requestedPath = path === "undefined" || path === "null" ? undefined : path
+	return {
+		...rest,
+		path: requestedPath ?? ".",
+		pattern: normalizePatterns(input.pattern),
+		exclude: normalizePatterns(input.exclude),
+		hidden: input.hidden ?? false,
+		follow: input.follow ?? false,
+		showDirectories: input.showDirectories ?? false,
+		noShowFiles: input.noShowFiles ?? false,
+		limit: resolveLimit(input.limit),
+		deep: resolveDeep(input.deep),
+		format: resolveFormat(input.format),
+	}
+}
+
+/**
  * 建立 `myglob` 的工具定義 (Tool Definition) 與其權限評估觀察 (Permission Observation)：
  * 觀察記錄由外層的 `evaluate` 鉤子寫入，工具定義的拒絕說明讀取同一份記錄，
  * 回傳掛載物 (Tool Mount) 讓兩者共用狀態而不必跨模組宣告可變全域。
@@ -500,42 +526,30 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 		output: MyGlobOutputSchema,
 		execute: async (raw, context) =>
 		{
-			const input = raw as IMyGlobInput
-			/** 模型有時會把未傳入的欄位寫成字面 "undefined" / "null"，與內建 glob 同樣視為未指定 */
-			const requestedPath = input.path === "undefined" || input.path === "null" ? undefined : input.path
-			/** 未指定路徑時與內建 glob 一致，退回目前工作目錄 */
-			const searchPath = requestedPath ?? "."
-			const hidden = input.hidden ?? false
-			const follow = input.follow ?? false
-			const showDirectories = input.showDirectories ?? false
-			const noShowFiles = input.noShowFiles ?? false
-			const limit = resolveLimit(input.limit)
-			const deep = resolveDeep(input.deep)
-			const format = resolveFormat(input.format)
+			const options = normalizeSearchOptions(raw as IMyGlobInput)
+			const searchPath = options.path
 			/**
-			 * 樣式與排除樣式 (Pattern / Exclude) 都收斂為字串陣列 (String Array)；
+			 * 樣式與排除樣式 (Pattern / Exclude) 已在標準化階段收斂為字串陣列 (String Array)；
 			 * pattern 沒有任何有效樣式時無從搜尋，直接報錯而非靜默回傳空結果。
 			 */
-			const patterns = normalizePatterns(input.pattern)
-			const excludes = normalizePatterns(input.exclude)
-			if (patterns.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.")
+			if (options.pattern.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.")
 			/**
 			 * 絕對路徑 (Absolute Path) 只作一個輸入條件 (Input Condition)：
 			 * 絕對樣式本身已完整指定搜尋位置，多值陣列與之併用時互相牽制，
 			 * 因此限縮為單一字串或僅含一個值的陣列。
 			 */
-			if (patterns.length > 1 && patterns.some((pattern) => path.isAbsolute(pattern)))
+			if (options.pattern.length > 1 && options.pattern.some((pattern) => path.isAbsolute(pattern)))
 			{
 				throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.")
 			}
-			const resources = [...patterns, searchPath]
+			const resources = [...options.pattern, searchPath]
 			const callID = String(context.id)
 			const metadata = {
 				root: searchPath,
-				path: requestedPath,
-				hidden,
-				follow,
-				limit,
+				path: options.path,
+				hidden: options.hidden,
+				follow: options.follow,
+				limit: options.limit,
 			}
 
 			/**
@@ -582,7 +596,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 */
 			const assertSearchable = (target: string, label: string): void =>
 			{
-				const reason = ignoreReasonOf(ctx.location.directory, root, target, hidden, excludes)
+				const reason = ignoreReasonOf(ctx.location.directory, root, target, options.hidden, options.exclude)
 				if (reason)
 				{
 					throw new Error(`Search path is ignored: ${label} (${IGNORE_REASON_DETAIL[reason]})`)
@@ -593,7 +607,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 * 樣式的靜態目錄前綴 (Static Directory Prefix) 同樣視為搜尋目標：
 			 * 樣式直接指向被忽略的目錄時，比對階段只會靜默回 0 筆，先於此攔截。
 			 */
-			for (const pattern of patterns)
+			for (const pattern of options.pattern)
 			{
 				const prefix = literalDirectoryPrefix(pattern)
 				if (!prefix) continue
@@ -621,10 +635,10 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 */
 			const found: string[] = []
 			let truncated = false
-			for await (const absolute of search(root, { pattern: patterns, exclude: excludes, hidden, follow, deep, showDirectories, noShowFiles }))
+			for await (const absolute of search(root, options as ISearchOptions))
 			{
 				/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
-				if (found.length >= limit)
+				if (found.length >= options.limit)
 				{
 					truncated = true
 					break
@@ -636,7 +650,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 				output: sorted.map((absolute) => ({
 					path: toPosixRelative(ctx.location.directory, absolute),
 				})),
-				content: formatSearchContent({ root, paths: sorted, truncated, format }),
+				content: formatSearchContent({ root, paths: sorted, truncated, format: options.format }),
 				metadata: { count: sorted.length, truncated },
 			}
 		},
