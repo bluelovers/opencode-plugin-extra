@@ -8,8 +8,9 @@
 import { Plugin } from '@opencode/plugin';
 import { createMyGlobTool } from './lib/tool/myglob.js';
 import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION } from './lib/types/opencode-const.js';
-import { PLUGIN_ID } from './lib/types/plugin-const.js';
+import { PLUGIN_ID, PLUGIN_NAMESPACE } from './lib/types/plugin-const.js';
 import { createEffectiveValueTool } from './lib/tool/effective-value.js';
+import { overrideOpenCodeToolDefinition } from './lib/opencode/plugints.js';
 /** 內建工具名稱 (Built-in Tool Name)：`replace` 命中時以此名稱註冊，覆蓋同名內建工具 */
 const BUILTIN_TOOL_NAME_GLOB = 'glob';
 export default Plugin.define({
@@ -39,7 +40,19 @@ export default Plugin.define({
         const replaceBuiltInGlob = replaceOption === true
             || (typeof replaceOption === 'object' && replaceOption[BUILTIN_TOOL_NAME_GLOB] === true);
         const tool = await ctx.tool.transform((editor) => {
-            editor.add(replaceBuiltInGlob ? { ...definition, name: BUILTIN_TOOL_NAME_GLOB } : definition);
+            editor.namespace({
+                name: PLUGIN_NAMESPACE,
+                description: 'Arise namespace',
+            });
+            editor.add(definition);
+            if (replaceBuiltInGlob) {
+                editor.add(overrideOpenCodeToolDefinition(definition, (definition) => {
+                    if (replaceBuiltInGlob) {
+                        definition.name = BUILTIN_TOOL_NAME_GLOB;
+                    }
+                    return definition;
+                }));
+            }
             editor.add(createEffectiveValueTool(ctx));
         });
         return async () => {

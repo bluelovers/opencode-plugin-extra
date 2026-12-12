@@ -2,3 +2,4 @@
 export declare const PLUGIN_ID = "opc-arise";
 /** 工具名稱 (Tool Name)：註冊給 agent 呼叫的工具識別，與插件識別各自獨立維護 */
 export declare const TOOL_NAME_MYGLOB = "myglob";
+export declare const PLUGIN_NAMESPACE = "arise";
