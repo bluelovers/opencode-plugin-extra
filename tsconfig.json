@@ -1,18 +1,14 @@
 {
-  "extends": "@bluelovers/tsconfig/esm/mapfile.json",
+  "extends": "@bluelovers/tsconfig/tsdx/index.json",
   "compilerOptions": {
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
     "importHelpers": true,
+    "moduleResolution": "bundler",
     "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
+    "rootDir": "./lib",
     "paths": {
-      "@/*": ["./*"],
+      "@/*": ["./lib/*"],
       "#/*": ["./*"]
-    },
-    "types": [
-      "node"
-    ]
+    }
   },
   "exclude": [
     "dist",

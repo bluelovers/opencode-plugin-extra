@@ -9,7 +9,20 @@
   "author": "",
   "sideEffects": false,
   "type": "module",
-  "main": "lib/index",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.cjs",
+      "import": "./dist/index.esm.mjs"
+    },
+    "./package.json": "./package.json",
+    "./lib/*": "./lib/*"
+  },
+  "main": "dist/index.cjs",
+  "unpkg": "dist/index.umd.production.min.cjs",
+  "module": "dist/index.esm.mjs",
+  "types": "dist/index.d.ts",
+  "typings": "dist/index.d.ts",
   "scripts": {
     "coverage": "pnpm run test --coverage",
     "test": "node --run test:node --",
@@ -39,7 +52,7 @@
     "build:dts:tsc": "node --run build:dts:tsc:emit & node --run build:dts:copy",
     "build:dts:tsc:emit": "tsc --emitDeclarationOnly --declaration --noEmit false",
     "build:microbundle": "ynpx microbundle --target node",
-    "build:tsdx": "ynpx @bluelovers/tsdx build --target node --name index",
+    "build:tsdx": "ynpx @bluelovers/tsdx build --target node --name index --entry ./lib/index.ts",
     "ci:install": "node --run ci:install:pnpm",
     "ci:install:pnpm": "pnpm install --frozen-lockfile && pnpm add --workspace yarn-tool lerna ynpx pnpm typescript ts-node tsx ts-jest jest @bluelovers/jest-config @bluelovers/tsconfig @yarn-tool/require-resolve",
     "ci:install:yarn": "yarn install --frozen-lockfile && yarn add -W yarn-tool lerna ynpx pnpm typescript ts-node tsx ts-jest jest @bluelovers/jest-config @bluelovers/tsconfig @yarn-tool/require-resolve",
@@ -86,6 +99,8 @@
   },
   "devDependencies": {
     "@bluelovers/tsconfig": "^2.0.3",
-    "@types/node": "^26.6.12"
+    "@types/node": "^26.6.12",
+    "@types/picomatch": "^4.0.3",
+    "typescript": "<7 >=6.0.3"
   }
 }
