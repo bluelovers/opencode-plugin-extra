@@ -3,6 +3,8 @@
   "compilerOptions": {
     "importHelpers": true,
     "moduleResolution": "bundler",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "ignoreDeprecations": "6.0",
     "rootDir": "./lib",
     "paths": {

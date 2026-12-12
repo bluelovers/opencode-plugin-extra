@@ -9,7 +9,7 @@ import { Agent } from "@opencode/plugin"
 import type { Session } from "@opencode/schema/session"
 import { Tool } from "@opencode/schema/tool"
 import { Schema } from "effect"
-import { Entry, globStream } from "fast-glob"
+import { Entry, globStream, Options as IFastGlobOptions } from "fast-glob"
 import { stat } from "node:fs/promises"
 import path from "node:path"
 import picomatch from "picomatch"
@@ -35,6 +35,8 @@ import {
 } from "../types/opencode-const.js"
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
 import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition, type IOpenCodeToolError } from "../types/opencode.js"
+import { ISchemaToType } from '@/types/schema.js'
+import { ITSRefineOverrideLooseTypeWithSameKeyOnly, ITSRefineOverrideTypeWithSameKeyOnly, ITSRequiredWith } from 'ts-type'
 
 /**
  * `myglob` 的輸入結構 (Input Schema)：
@@ -64,6 +66,12 @@ const MyGlobInputSchema = Schema.Struct({
 	),
 	follow: Schema.optional(
 		Schema.Boolean.annotate({ description: "Follow symbolic links (default: false)." }),
+	),
+	showDirectories: Schema.optional(
+		Schema.Boolean.annotate({ description: "Include directories in the results (default: false)." }),
+	),
+	noShowFiles: Schema.optional(
+		Schema.Boolean.annotate({ description: "Include hidden files in the results (default: false)." }),
 	),
 	limit: Schema.optional(
 		Schema.Number.annotate({
@@ -99,7 +107,7 @@ enum EnumIgnoreReason
 }
 
 /** `myglob` 工具輸入 (Tool Input) */
-interface IMyGlobInput
+interface IMyGlobInput extends ISchemaToType<typeof MyGlobInputSchema>
 {
 	/** 要比對的 glob 樣式 (Glob Pattern)；字串或樣式陣列，命中任一項即納入 */
 	readonly pattern: string | readonly string[]
@@ -111,6 +119,10 @@ interface IMyGlobInput
 	readonly hidden?: boolean
 	/** 是否追隨符號連結 (Symbolic Link)；預設不追隨 */
 	readonly follow?: boolean
+	/** 是否連同目錄 (Directory) 一併回傳；預設僅回傳檔案 */
+	readonly showDirectories?: boolean
+	/** 是否回傳隱藏檔 (Hidden File)；預設不回傳 */
+	readonly noShowFiles?: boolean
 	/** 回傳上限；無效值退回預設值 */
 	readonly limit?: number
 	/** 目錄深度 (Depth) 上限；無效值不設限，交由 fast-glob 採用預設語意 */
@@ -143,19 +155,15 @@ interface IPermissionContext
 	readonly agent: Agent.ID
 }
 
+type INormalizeSearchOptions = ITSRefineOverrideTypeWithSameKeyOnly<IMyGlobInput, {
+	pattern: readonly string[]
+	exclude: readonly string[]
+}>
+
 /** `search` 的搜尋選項 (Search Options)：樣式、過濾與深度收斂為單一具名結構，避免參數列持續增長 */
-interface ISearchOptions
+interface ISearchOptions extends ITSRequiredWith<INormalizeSearchOptions, "pattern" | "exclude" | "hidden" | "follow" | "showDirectories" | "noShowFiles" | "deep">
 {
-	/** 要比對的樣式 (Pattern)；輸入已收斂為字串陣列 */
-	readonly patterns: string[]
-	/** 要排除的樣式 (Exclude Pattern) */
-	readonly excludes: readonly string[]
-	/** 是否納入點開頭 (Dotfile) 項目 */
-	readonly hidden: boolean
-	/** 是否追隨符號連結 (Symbolic Link) */
-	readonly follow: boolean
-	/** 目錄深度 (Depth) 上限；未指定表示不設限 */
-	readonly deep: number | undefined
+
 }
 
 /** `myglob` 工具掛載物 (Tool Mount)：工具定義與其權限評估觀察共用同一份狀態 */
@@ -220,17 +228,15 @@ const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly 
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(root: string, options: ISearchOptions): AsyncGenerator<Entry>
+async function* search(root: string, options: INormalizeSearchOptions): AsyncGenerator<Entry>
 {
-	const { patterns, excludes, hidden, follow, deep } = options
+	const { pattern, exclude, hidden, follow, deep } = options
 	try
 	{
-		const stream = globStream(patterns, {
+		let opts: IFastGlobOptions = {
 			cwd: root,
 			absolute: true,
-			...(deep === undefined ? {} : { deep }),
 			dot: hidden,
-			onlyFiles: true,
 			followSymbolicLinks: follow,
 			suppressErrors: true,
 			objectMode: true,
@@ -238,18 +244,37 @@ async function* search(root: string, options: ISearchOptions): AsyncGenerator<En
 				...(hidden
 					? ["**/.git/**"]
 					: ["**/.git/**", "**/.*"]),
-				...excludes,
+				...exclude,
 			],
 			unique: true,
-		})
+			markDirectories: true
+		}
+
+		if (typeof deep === 'number')
+		{
+			opts.deep = deep
+		}
+
+		if (options.noShowFiles && options.showDirectories)
+		{
+			opts.onlyDirectories = true;
+		}
+		else if (!options.noShowFiles && !options.showDirectories)
+		{
+			opts.onlyFiles = true;
+		}
+
 		/**
-		 * fast-glob 的型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
+		 * fast-glob 的 globStream 型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
 		 * 物件模式 (Object Mode) 實際吐出的是帶 `path` 的 `Entry`，故以結構型別轉型後取路徑。
 		 */
-		for await (const entry of stream as unknown as AsyncIterable<Entry>) yield entry
-	} catch (error)
+		const stream = globStream(pattern as string[], opts) as AsyncIterable<Entry>
+
+		for await (const entry of stream) yield entry
+	}
+	catch (error)
 	{
-		throw new Error(`Invalid glob in pattern ${patterns.join(", ")}: ${String(error)}`)
+		throw new Error(`Invalid glob in pattern ${pattern.join(", ")}: ${String(error)}`)
 	}
 }
 
@@ -482,6 +507,8 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			const searchPath = requestedPath ?? "."
 			const hidden = input.hidden ?? false
 			const follow = input.follow ?? false
+			const showDirectories = input.showDirectories ?? false
+			const noShowFiles = input.noShowFiles ?? false
 			const limit = resolveLimit(input.limit)
 			const deep = resolveDeep(input.deep)
 			const format = resolveFormat(input.format)
@@ -594,7 +621,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 */
 			const found: string[] = []
 			let truncated = false
-			for await (const absolute of search(root, { patterns, excludes, hidden, follow, deep }))
+			for await (const absolute of search(root, { pattern: patterns, exclude: excludes, hidden, follow, deep, showDirectories, noShowFiles }))
 			{
 				/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 				if (found.length >= limit)
