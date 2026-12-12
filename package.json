@@ -79,13 +79,13 @@
     "fast-glob": "^3.3.3",
     "jsonc-handler": "^1.0.4",
     "picomatch": "^4.0.7",
-    "ts-type": "^3.0.24",
+    "ts-type": "^3.0.28",
     "tslib": ">=2.8.1"
   },
   "devDependencies": {
     "@bluelovers/tsconfig": "^2.0.3",
-    "@opencode/schema": "^2.4.5",
-    "@types/node": "^26.6.11",
+    "@opencode/schema": "^2.5.1",
+    "@types/node": "^26.6.12",
     "effect": "=4.1.0"
   }
 }
