@@ -544,7 +544,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 * 不存在、存在但非目錄各自拋出獨立訊息，
 			 * 讓模型能辨識是路徑錯誤還是樣式無符合項目，而不會導向同一則錯誤。
 			 */
-			const stats = await stat(root).catch(() => undefined)
+			const stats = await stat(root).catch(() => undefined as null)
 			if (!stats) throw new Error(`Search path does not exist: ${searchPath}`)
 			if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`)
 

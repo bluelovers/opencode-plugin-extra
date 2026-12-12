@@ -114,7 +114,7 @@ const findConfigFile = async (directory: string): Promise<string | undefined> =>
 	for (const name of CONFIG_FILE_NAMES)
 	{
 		const candidate = path.join(directory, name)
-		const stats = await stat(candidate).catch(() => undefined)
+		const stats = await stat(candidate).catch(() => undefined as null)
 		if (stats?.isFile()) found = candidate
 	}
 	return found
@@ -126,11 +126,11 @@ const readConfigSource = async (directory: string): Promise<IConfigSource | unde
 	const filepath = await findConfigFile(directory)
 	if (!filepath) return undefined
 
-	const text = await readFile(filepath, "utf8").catch(() => undefined)
-	if (text === undefined) return undefined
+	const text = await readFile(filepath, "utf8").catch(() => undefined as null)
+	if (!text) return undefined
 
 	const info = parseJSONC(text)
-	if (typeof info !== "object" || info === null || Array.isArray(info)) return undefined
+	if (typeof info !== "object" || !info || Array.isArray(info)) return undefined
 
 	return { entry: { type: "document", path: filepath, info: asRecordEnsure<IConfigInfo>(info) }, source: filepath }
 }
