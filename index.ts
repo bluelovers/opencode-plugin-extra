@@ -33,7 +33,7 @@ export default Plugin.define({
 	async setup(ctx)
 	{
 		/** 插件設定 (Plugin Options)：`ctx.options` 為寬鬆 Record，轉型為已收斂的設定型別後讀取 */
-		const pluginOptions = ctx.options as IPluginExtraOptions
+		const pluginOptions = (ctx.options ?? {}) as IPluginExtraOptions
 
 		if (pluginOptions.disable)
 		{
