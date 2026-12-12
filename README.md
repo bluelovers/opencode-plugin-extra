@@ -1,6 +1,6 @@
 # README.md
 
-    
+
 
 ## Installation
 
@@ -20,3 +20,4 @@ pnpm add opencode-plugin-extra
 npm install opencode-plugin-extra
 ```
 
+https://opencode.ai/zht/docs/build/plugins/
