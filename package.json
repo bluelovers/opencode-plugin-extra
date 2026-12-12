@@ -31,9 +31,9 @@
     "test:tsc:sub": "cd test && tsc --noEmit & echo Type checking completed (test)",
     "test:tsd": "ynpx tsd",
     "test:tsdx": "ynpx @bluelovers/tsdx test --passWithNoTests",
-    "build": "tsc",
     "install:frozenLockfile": "yarn-tool install --frozen-lockfile",
     "install:resetLockfile": "yarn-tool install --reset-lockfile",
+    "build": "tsc",
     "build:dts:bundle": "ynpx @bluelovers/dts-bundle-generator -o ./dist/index.d.ts ./src/index.ts --no-banner --inline-declare-global & echo build:dts:bundle",
     "build:dts:copy": "copy .\\src\\index.d.ts .\\dist\\index.d.ts & echo build:dts",
     "build:dts:tsc": "node --run build:dts:tsc:emit & node --run build:dts:copy",
@@ -76,6 +76,8 @@
   },
   "dependencies": {
     "@opencode/plugin": "latest",
+    "@opencode/schema": "^2.5.1",
+    "effect": "=4.1.0",
     "fast-glob": "^3.3.3",
     "jsonc-handler": "^1.0.4",
     "picomatch": "^4.0.7",
@@ -84,8 +86,6 @@
   },
   "devDependencies": {
     "@bluelovers/tsconfig": "^2.0.3",
-    "@opencode/schema": "^2.5.1",
-    "@types/node": "^26.6.12",
-    "effect": "=4.1.0"
+    "@types/node": "^26.6.12"
   }
 }
