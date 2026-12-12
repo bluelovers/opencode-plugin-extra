@@ -9,7 +9,7 @@
   "author": "",
   "sideEffects": false,
   "type": "module",
-  "main": "index",
+  "main": "lib/index",
   "scripts": {
     "coverage": "pnpm run test --coverage",
     "test": "node --run test:node --",
