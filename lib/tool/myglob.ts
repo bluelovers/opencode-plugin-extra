@@ -36,7 +36,7 @@ import {
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
 import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition, type IOpenCodeToolError } from "../types/opencode.js"
 import { ISchemaToType } from '@/types/schema.js'
-import { ITSRefineOverrideLooseTypeWithSameKeyOnly, ITSRefineOverrideTypeWithSameKeyOnly, ITSRequiredWith } from 'ts-type'
+import { ITSRefineOverrideTypeWithSameKeyOnly, ITSRequiredWith } from 'ts-type'
 
 /**
  * `myglob` 的輸入結構 (Input Schema)：
@@ -197,18 +197,28 @@ const readEvidence = (error: IOpenCodeToolError): IRejectionEvidence =>
 }
 
 /**
- * 判斷規則是否命中本次請求；
- * 萬用字元樣式 (Wildcard Pattern) 交由 `picomatch` 比對，與搜尋樣式共用同一套比對語意：
+ * 以共用的比對語意建立路徑比對器 (Path Matcher)：
  * `dot` 使樣式可命中點開頭路徑段，`nonegate` 將前置 `!` 視為字面 (Literal) 而非否定 (Negate)，
- * 讓規則資源一律按完整路徑 (Full Path) 比對。
+ * 讓規則資源與排除樣式 (Exclude Pattern) 一律按完整路徑 (Full Path) 比對。
+ */
+const createGlobMatcher = (resource: string): ((target: string) => boolean) =>
+	picomatch(resource, { dot: true, nonegate: true })
+
+/**
+ * 判斷規則是否命中本次請求：以 `createGlobMatcher` 與搜尋樣式共用同一套比對語意。
  * 僅用於產出拒絕說明，真正的授權判定始終交由 `permission.assert`。
  */
 const ruleMatches = (rule: IPermissionRule, action: string, resources: readonly string[]): boolean =>
 {
 	if (rule.action !== action && rule.action !== "*") return false
-	const matcher = picomatch(rule.resource, { dot: true, nonegate: true })
+	const matcher = createGlobMatcher(rule.resource)
 	return resources.some((resource) => matcher(resource))
 }
+
+/** 恆被排除的版本控制 (VCS) 中繼資料樣式 (Ignore Pattern)：`.git` 目錄一律不搜尋 */
+const IGNORE_PATTERN_VCS = "**/.git/**"
+/** 未指定 hidden 時一併排除的點路徑 (Dot Path) 樣式 (Ignore Pattern) */
+const IGNORE_PATTERN_HIDDEN = "**/.*"
 
 /**
  * 以 `fast-glob` 的 `globStream` 搜尋 root 下符合樣式的絕對路徑 (Absolute Path)，
@@ -241,9 +251,8 @@ async function* search(root: string, options: ISearchOptions): AsyncGenerator<En
 			suppressErrors: true,
 			objectMode: true,
 			ignore: [
-				...(hidden
-					? ["**/.git/**"]
-					: ["**/.git/**", "**/.*"]),
+				IGNORE_PATTERN_VCS,
+				...(hidden ? [] : [IGNORE_PATTERN_HIDDEN]),
 				...exclude,
 			],
 			unique: true,
@@ -338,7 +347,7 @@ const ignoreReasonOf = (
 		 */
 		const excluded = excludes.some((pattern) =>
 		{
-			const tester = picomatch(pattern, { dot: true, nonegate: true })
+			const tester = createGlobMatcher(pattern)
 			return tester(relative) || tester(`${relative}/**`)
 		})
 		if (excluded) return EnumIgnoreReason.EXCLUDE
@@ -346,9 +355,21 @@ const ignoreReasonOf = (
 	return undefined
 }
 
+/**
+ * 取得通過檢定的整數選項值 (Integer Option)：
+ * 非有限數字 (Finite Number) 或未通過呼叫端的邊界檢定時回傳 `undefined`；
+ * 邊界規則與備位值 (Fallback) 屬各選項自身的決策，留在呼叫端表達。
+ */
+const resolveIntegerOption = (value: unknown, isValid: (value: number) => boolean): number | undefined =>
+	typeof value === "number" && Number.isFinite(value) && isValid(value) ? Math.floor(value) : undefined
+
 /** 取得本次呼叫可用的回傳上限，無效值退回內建 glob 的預設值 */
 const resolveLimit = (value: unknown): number =>
-	typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_SEARCH_LIMIT
+	resolveIntegerOption(value, (limit) => limit > 0) ?? DEFAULT_SEARCH_LIMIT
+
+/** 過濾出陣列中的字串項目 (String Item)，非字串項目一律捨棄 */
+const filterStringItems = (value: readonly unknown[]): string[] =>
+	value.filter((item): item is string => typeof item === "string")
 
 /**
  * 還原以 JSON 字串 (JSON String) 傳入的樣式清單 (Pattern List)：
@@ -364,7 +385,7 @@ const parseJsonPatternList = (value: string): string[] | undefined =>
 		const parsed: unknown = JSON.parse(value)
 		if (Array.isArray(parsed))
 		{
-			const items = parsed.filter((item): item is string => typeof item === "string")
+			const items = filterStringItems(parsed)
 			/**
 			 * 僅接受全為字串的非空陣列：
 			 * `[1,2]` 這類形似 JSON 的萬用字元樣式 (Wildcard Pattern) 誤解析後會被清空，
@@ -387,9 +408,7 @@ const parseJsonPatternList = (value: string): string[] | undefined =>
 const normalizePatterns = (value: unknown): string[] =>
 {
 	if (typeof value === "string") return parseJsonPatternList(value) ?? [value]
-	return Array.isArray(value)
-		? value.filter((item): item is string => typeof item === "string")
-		: []
+	return Array.isArray(value) ? filterStringItems(value) : []
 }
 
 /** 取得本次呼叫的輸出格式 (Output Format)；未指定或非清單格式時退回結構化報告 (Report) */
@@ -398,7 +417,7 @@ const resolveFormat = (value: unknown): EnumOutputFormat =>
 
 /** 取得本次呼叫的目錄深度 (Depth) 上限；無效值不設限，交由 fast-glob 依預設語意搜尋 */
 const resolveDeep = (value: unknown): number | undefined =>
-	typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined
+	resolveIntegerOption(value, (deep) => deep >= 0)
 
 /**
  * 將工具輸入 (Tool Input) 收斂為標準化搜尋選項 (Normalized Search Options)：
