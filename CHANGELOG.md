@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.3](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.2...opc-arise@1.0.3) (2026-12-12)
+
+
+
+### 🛠　Build System
+
+* **deps:** 將 @opencode/schema 與 effect 從開發依賴移至正式依賴 ([90844bf](https://github.com/bluelovers/opencode-plugin-extra/commit/90844bf1164e29c61245e55dbfda59f200147c82))
+
+
+
 ## [1.0.2](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.1...opc-arise@1.0.2) (2026-12-12)
 
 **Note:** Version bump only for package opc-arise
