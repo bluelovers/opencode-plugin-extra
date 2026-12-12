@@ -46,7 +46,7 @@
     "test:tsdx": "ynpx @bluelovers/tsdx test --passWithNoTests",
     "install:frozenLockfile": "yarn-tool install --frozen-lockfile",
     "install:resetLockfile": "yarn-tool install --reset-lockfile",
-    "build": "tsc",
+    "build": "node --run build:tsdx & echo build",
     "build:dts:bundle": "ynpx @bluelovers/dts-bundle-generator -o ./dist/index.d.ts ./src/index.ts --no-banner --inline-declare-global & echo build:dts:bundle",
     "build:dts:copy": "copy .\\src\\index.d.ts .\\dist\\index.d.ts & echo build:dts",
     "build:dts:tsc": "node --run build:dts:tsc:emit & node --run build:dts:copy",
