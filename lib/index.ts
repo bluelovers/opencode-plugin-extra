@@ -58,12 +58,6 @@ export default Plugin.define({
 			}
 		})
 
-		/**
-		 * 命中判定交由 `shouldReplaceBuiltInTool`；命中時以內建名稱註冊同一定義，
-		 * 未命中則維持 `myglob` 名稱與內建工具並存。
-		 */
-		const replaceBuiltInGlob = shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, EnumOpenCodeToolName.Glob)
-
 		const tool = await ctx.tool.transform((editor) =>
 		{
 			editor.namespace({
@@ -74,14 +68,15 @@ export default Plugin.define({
 			editor.add(definition)
 			editor.add(readDefinition)
 
-			if (replaceBuiltInGlob)
+			/**
+			 * 命中判定交由 `shouldReplaceBuiltInTool`；命中時以內建名稱註冊同一定義，
+			 * 未命中則維持 `myglob` 名稱與內建工具並存。
+			 */
+			if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, EnumOpenCodeToolName.Glob))
 			{
 				editor.add(overrideOpenCodeToolDefinition(definition, (definition) =>
 				{
-					if (replaceBuiltInGlob)
-					{
-						definition.name = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob]
-					}
+					definition.name = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob]
 					return definition
 				}))
 			}
