@@ -7,7 +7,8 @@
  */
 import { Plugin } from '@opencode/plugin'
 import { createMyGlobTool } from './tool/myglob.js'
-import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION } from './types/opencode-const.js'
+import { createMyReadTool } from './tool/myread.js'
+import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION, OPENCODE_READ_ACTION } from './types/opencode-const.js'
 import { PLUGIN_ID, PLUGIN_NAMESPACE } from './types/plugin-const.js'
 import { createEffectiveValueTool } from './tool/effective-value.js'
 import { overrideOpenCodeToolDefinition } from './opencode/plugints.js'
@@ -43,13 +44,21 @@ export default Plugin.define({
 
 		/** 工具定義與其權限評估觀察 (Permission Observation) 同批建立，兩者共用同一份記錄 */
 		const { definition, observations } = createMyGlobTool(ctx)
+		const { definition: readDefinition, observations: readObservations } = createMyReadTool(ctx)
 
 		/** 觀察某次呼叫的權限評估效果，用來指出 ask 是由哪次評估觸發 */
 		const evaluate = await ctx.permission.hook('evaluate', (event) =>
 		{
-			if (event.action !== OPENCODE_GLOB_ACTION && event.action !== OPENCODE_EXTERNAL_DIRECTORY_ACTION) return
 			if (!event.source || event.source.type !== 'tool') return
-			observations.set(String(event.source.id), { effect: event.effect })
+			const callID = String(event.source.id)
+			if (event.action === OPENCODE_GLOB_ACTION || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+			{
+				observations.set(callID, { effect: event.effect })
+			}
+			if (event.action === OPENCODE_READ_ACTION || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+			{
+				readObservations.set(callID, { effect: event.effect })
+			}
 		})
 
 		const replaceOption = pluginOptions.replaceBuiltInTool
@@ -69,6 +78,7 @@ export default Plugin.define({
 			})
 
 			editor.add(definition)
+			editor.add(readDefinition)
 
 			if (replaceBuiltInGlob)
 			{
