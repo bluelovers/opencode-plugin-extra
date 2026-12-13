@@ -22,37 +22,37 @@ export const MyGlobInputSchema = Schema.Struct({
 			Schema.Array(Schema.String).annotate({
 				description: "Glob patterns to exclude from the results; a path matching any pattern is excluded.",
 			}),
-		])
+		]),
 	),
 	path: Schema.optional(
-		Schema.String.annotate({ description: "Directory to search. Defaults to the current working directory." })
+		Schema.String.annotate({ description: "Directory to search. Defaults to the current working directory." }),
 	),
 	hidden: Schema.optional(
-		Schema.Boolean.annotate({ description: "Include hidden files and directories (default: false)." })
+		Schema.Boolean.annotate({ description: "Include hidden files and directories (default: false)." }),
 	),
 	follow: Schema.optional(
-		Schema.Boolean.annotate({ description: "Follow symbolic links (default: false)." })
+		Schema.Boolean.annotate({ description: "Follow symbolic links (default: false)." }),
 	),
 	showDirectories: Schema.optional(
-		Schema.Boolean.annotate({ description: "Include directories in the results (default: false)." })
+		Schema.Boolean.annotate({ description: "Include directories in the results (default: false)." }),
 	),
 	noShowFiles: Schema.optional(
-		Schema.Boolean.annotate({ description: "Exclude files from the results (default: false)." })
+		Schema.Boolean.annotate({ description: "Exclude files from the results (default: false)." }),
 	),
 	limit: Schema.optional(
 		Schema.Number.annotate({
 			description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`,
-		})
+		}),
 	),
 	deep: Schema.optional(
 		Schema.Number.annotate({
 			description: "Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited).",
-		})
+		}),
 	),
 	format: Schema.optional(
 		Schema.Literals([EnumOutputFormat.REPORT, EnumOutputFormat.LIST]).annotate({
 			description: `Result text format: "${EnumOutputFormat.REPORT}" (search directory, separator, relative paths, total; default) or "${EnumOutputFormat.LIST}" (absolute paths, one per line).`,
-		})
+		}),
 	),
 });
 

@@ -1,4 +1,3 @@
-
 /** 權限動作 (Permission Action)：沿用內建 glob 的 action，使規則集完全共用 */
 export const OPENCODE_GLOB_ACTION = "glob"
 /** 外部目錄授權動作 (External Directory Action)：攔阻搜尋根目錄落在 Location 之外的請求 */

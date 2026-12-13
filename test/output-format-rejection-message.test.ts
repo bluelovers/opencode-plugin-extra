@@ -9,34 +9,34 @@ const DENY_RULES: readonly IPermissionRule[] = [
 ]
 
 const TEST_FIXTURES =
-{
-	deny:
 	{
-		trigger: EnumRejectionTrigger.DENY,
-		action: "glob",
-		resources: ["*/node_modules*", "."],
-		rules: DENY_RULES,
-		reason: "Permission denied: glob",
-		effective: "deny",
-	},
-	ask:
-	{
-		trigger: EnumRejectionTrigger.ASK,
-		action: "external_directory",
-		resources: ["/outside/plugins"],
-		rules: [] as readonly IPermissionRule[],
-		feedback: "abc",
-		effective: "ask",
-	},
-	unknown:
-	{
-		trigger: EnumRejectionTrigger.UNKNOWN,
-		action: "glob",
-		resources: ["**"],
-		rules: [] as readonly IPermissionRule[],
-		effective: "deny",
-	},
-}
+		deny:
+			{
+				trigger: EnumRejectionTrigger.DENY,
+				action: "glob",
+				resources: ["*/node_modules*", "."],
+				rules: DENY_RULES,
+				reason: "Permission denied: glob",
+				effective: "deny",
+			},
+		ask:
+			{
+				trigger: EnumRejectionTrigger.ASK,
+				action: "external_directory",
+				resources: ["/outside/plugins"],
+				rules: [] as readonly IPermissionRule[],
+				feedback: "abc",
+				effective: "ask",
+			},
+		unknown:
+			{
+				trigger: EnumRejectionTrigger.UNKNOWN,
+				action: "glob",
+				resources: ["**"],
+				rules: [] as readonly IPermissionRule[],
+				effective: "deny",
+			},
+	}
 
 describe("formatRejectionMessage", () =>
 {

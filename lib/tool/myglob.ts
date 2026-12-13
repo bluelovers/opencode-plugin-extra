@@ -117,7 +117,7 @@ async function* search(root: string, options: ISearchOptions): AsyncGenerator<En
 				...exclude,
 			],
 			unique: true,
-			markDirectories: true
+			markDirectories: true,
 		}
 
 		if (typeof deep === 'number')
@@ -173,11 +173,11 @@ const literalDirectoryPrefix = (pattern: string): string =>
 
 /** 目錄忽略原因的對外說明 (Detail)：回報可據以修正的具體理由 */
 const IGNORE_REASON_DETAIL: Record<EnumIgnoreReason, string> =
-{
-	[EnumIgnoreReason.VCS]: "the .git directory is always excluded",
-	[EnumIgnoreReason.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
-	[EnumIgnoreReason.EXCLUDE]: "the directory matches an exclude pattern",
-}
+	{
+		[EnumIgnoreReason.VCS]: "the .git directory is always excluded",
+		[EnumIgnoreReason.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
+		[EnumIgnoreReason.EXCLUDE]: "the directory matches an exclude pattern",
+	}
 
 /**
  * 判斷搜尋目標目錄 (Target Directory) 是否落在忽略區域 (Ignored Region)：
@@ -239,7 +239,8 @@ const parseJsonPatternList = (value: string): string[] | undefined =>
 			return items.length > 0 && items.length === parsed.length ? items : undefined
 		}
 		return typeof parsed === "string" ? [parsed] : undefined
-	} catch
+	}
+	catch
 	{
 		return undefined
 	}
@@ -431,7 +432,8 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 						...(save ? { save: [...save] } : {}),
 						metadata,
 					})
-				} catch (error)
+				}
+				catch (error)
 				{
 					/** 純拒絕 (Plain Rejection) 以 defect 傳遞並結束 step，必須原樣上拋 */
 					if (!isToolError(error)) throw error

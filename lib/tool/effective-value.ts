@@ -20,7 +20,11 @@ import {
 	readPermissionLayers,
 } from "../effective-value/effective-value.js"
 import type { IConfigEntry, IConfigInfo, IPermissionLayers } from "../effective-value/effective-value.js"
-import { typeOpenCodeToolDefinition, type IOpenCodePluginContext, type IOpenCodeToolDefinition } from "../types/opencode.js"
+import {
+	typeOpenCodeToolDefinition,
+	type IOpenCodePluginContext,
+	type IOpenCodeToolDefinition,
+} from "../types/opencode.js"
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
@@ -152,7 +156,8 @@ const collectConfigEntries = async (directories: readonly string[]): Promise<ICo
 		try
 		{
 			source = await readConfigSource(directory)
-		} catch (error)
+		}
+		catch (error)
 		{
 			notes.push(`unreadable config document in ${directory}: ${String(error)}`)
 			continue
@@ -235,7 +240,9 @@ export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCode
 			const lines: string[] = []
 			lines.push(`Effective configuration from ${collection.entries.length} document(s).`)
 			if (collection.sources.length === 0)
+			{
 				lines.push("  (no opencode.json(c) found in the project or global config directory)")
+			}
 			for (const source of collection.sources) lines.push(`  - ${source}`)
 
 			lines.push("")

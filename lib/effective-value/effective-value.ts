@@ -27,6 +27,7 @@ export interface IConfigInfo
 	readonly permissions?: IPermissionRule[]
 	/** 存取政策 (Access Policies)，由最早載入者先求值 */
 	readonly policies?: readonly unknown[]
+
 	readonly [key: string]: unknown
 }
 
@@ -198,7 +199,8 @@ export async function readPermissionLayers(
 	try
 	{
 		agent = agentPermissionRules(await readAgentList(), agentId)
-	} catch
+	}
+	catch
 	{
 		/** agent 來源不可讀時該層缺席，求值交由其餘層與預設效果接手 */
 	}
@@ -207,7 +209,8 @@ export async function readPermissionLayers(
 	try
 	{
 		session = sessionPermissionRules(await readSession())
-	} catch
+	}
+	catch
 	{
 		/** session 來源不可讀時該層缺席，求值端以「未命中」回報 */
 	}

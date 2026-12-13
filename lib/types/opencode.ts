@@ -32,12 +32,18 @@ export type IOpenCodeToolDefinition = Parameters<IOpenCodeToolEditor["add"]>[0]
 
 export type IOpenCodeToolContext = Parameters<IOpenCodeToolDefinition["execute"]>[1]
 
-type I_InputValue<S> = 0 extends 1 & S ? any : S extends Schema.Codec<infer A, any> ? A : S extends Partial<StandardSchemaV1<any, infer A>> ? A : unknown;
+type I_InputValue<S> = 0 extends 1 & S ? any : S extends Schema.Codec<infer A, any>
+	? A
+	: S extends Partial<StandardSchemaV1<any, infer A>> ? A : unknown;
 
 export type IOpenCodeToolExecute<Input extends Tool.ValueSchema<any> = Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = Tool.ValueSchema<any> | undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output> = Execute<I_InputValue<Input> | I_InputValue<CMInput>, Output | CMOutput>
 
-export type I_OpenCodeToolDefinition<Input extends Tool.ValueSchema<any> = Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = Tool.ValueSchema<any> | undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output> = Omit<Tool.Info<Input, Output, CMInput, CMOutput>, "execute"> & {
-		readonly execute: (input: I_InputValue<Input>, context: IOpenCodeToolContext) => Promise<Tool.Result<Output | CMOutput>>;
+export type I_OpenCodeToolDefinition<Input extends Tool.ValueSchema<any> = Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = Tool.ValueSchema<any> | undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output> =
+	Omit<Tool.Info<Input, Output, CMInput, CMOutput>, "execute">
+	& {
+	readonly execute: (input: I_InputValue<Input>,
+		context: IOpenCodeToolContext,
+	) => Promise<Tool.Result<Output | CMOutput>>;
 };
 
 export function typeOpenCodeToolDefinition<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>): I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>

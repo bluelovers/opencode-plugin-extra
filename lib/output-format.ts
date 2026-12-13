@@ -32,31 +32,33 @@ export const toPosixRelative = (base: string, target: string): string =>
  * 組裝函式與測試斷言一律引用同一份定義，文案調整只需修改此處。
  */
 export const MESSAGE_TEXT =
-{
-	rejection:
 	{
-		headline:
-		{
-			[EnumRejectionTrigger.ASK]: "permission ask rejected.",
-			[EnumRejectionTrigger.DENY]: "denied by rule.",
-			[EnumRejectionTrigger.UNKNOWN]: "permission not allowed.",
-		},
-		action: "action",
-		resources: "resources",
-		rules: "rules",
-		reason: "reason",
-		feedback: "feedback",
-		effective: "effective",
-	} satisfies Record<keyof Omit<IRejectionMessageInput, 'trigger'>, string & {}> & { headline: Record<EnumRejectionTrigger, string> },
-	search:
-	{
-		separator: "---",
-		noFiles: "No files found",
-		total: (count: number): string => `(total: ${count} files)`,
-		truncated: (count: number): string =>
-			`(Results are truncated: showing first ${count} results. Consider using a more specific path or pattern.)`,
-	},
-} as const
+		rejection:
+			{
+				headline:
+					{
+						[EnumRejectionTrigger.ASK]: "permission ask rejected.",
+						[EnumRejectionTrigger.DENY]: "denied by rule.",
+						[EnumRejectionTrigger.UNKNOWN]: "permission not allowed.",
+					},
+				action: "action",
+				resources: "resources",
+				rules: "rules",
+				reason: "reason",
+				feedback: "feedback",
+				effective: "effective",
+			} satisfies Record<keyof Omit<IRejectionMessageInput, 'trigger'>, string & {}> & {
+				headline: Record<EnumRejectionTrigger, string>
+			},
+		search:
+			{
+				separator: "---",
+				noFiles: "No files found",
+				total: (count: number): string => `(total: ${count} files)`,
+				truncated: (count: number): string =>
+					`(Results are truncated: showing first ${count} results. Consider using a more specific path or pattern.)`,
+			},
+	} as const
 
 /**
  * 組裝權限拒絕訊息 (Rejection Message)：
@@ -129,10 +131,12 @@ export const formatSearchContent = (input: ISearchContentInput): string =>
 	if (input.truncated)
 	{
 		lines.push("", MESSAGE_TEXT.search.truncated(relative.length))
-	} else if (relative.length === 0)
+	}
+	else if (relative.length === 0)
 	{
 		lines.push(MESSAGE_TEXT.search.noFiles)
-	} else if (input.format !== EnumOutputFormat.LIST)
+	}
+	else if (input.format !== EnumOutputFormat.LIST)
 	{
 		lines.push(MESSAGE_TEXT.search.total(relative.length))
 	}

@@ -90,5 +90,5 @@ export default Plugin.define({
 			await tool.dispose()
 			await evaluate.dispose()
 		}
-	}
+	},
 })

@@ -3,36 +3,36 @@ import { describe, test } from "node:test"
 import { EnumOutputFormat, formatSearchContent, MESSAGE_TEXT } from "../lib/output-format.js"
 
 const TEST_FIXTURES =
-{
-	populatedReport:
 	{
-		root: "/project",
-		paths: ["/project/src/a.ts", "/project/src/b.ts"],
-		truncated: false,
-		format: EnumOutputFormat.REPORT,
-	},
-	emptyReport:
-	{
-		root: "/project",
-		paths: [],
-		truncated: false,
-		format: EnumOutputFormat.REPORT,
-	},
-	plainList:
-	{
-		root: "/project",
-		paths: ["/project/src/a.ts", "/project/src/b.ts"],
-		truncated: false,
-		format: EnumOutputFormat.LIST,
-	},
-	truncatedReport:
-	{
-		root: "/project",
-		paths: ["/project/src/a.ts"],
-		truncated: true,
-		format: EnumOutputFormat.REPORT,
-	},
-}
+		populatedReport:
+			{
+				root: "/project",
+				paths: ["/project/src/a.ts", "/project/src/b.ts"],
+				truncated: false,
+				format: EnumOutputFormat.REPORT,
+			},
+		emptyReport:
+			{
+				root: "/project",
+				paths: [],
+				truncated: false,
+				format: EnumOutputFormat.REPORT,
+			},
+		plainList:
+			{
+				root: "/project",
+				paths: ["/project/src/a.ts", "/project/src/b.ts"],
+				truncated: false,
+				format: EnumOutputFormat.LIST,
+			},
+		truncatedReport:
+			{
+				root: "/project",
+				paths: ["/project/src/a.ts"],
+				truncated: true,
+				format: EnumOutputFormat.REPORT,
+			},
+	}
 
 describe("formatSearchContent", () =>
 {

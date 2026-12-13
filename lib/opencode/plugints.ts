@@ -4,7 +4,9 @@ import { Tool } from '@opencode/schema/tool'
 
 export type IFunction<T> = (definition: ITSWriteable<T>) => T;
 
-export function overrideOpenCodeToolDefinition(definition: IOpenCodeToolDefinition, override: Partial<ITSWriteable<IOpenCodeToolDefinition>> | IFunction<IOpenCodeToolDefinition>): IOpenCodeToolDefinition
+export function overrideOpenCodeToolDefinition(definition: IOpenCodeToolDefinition,
+	override: Partial<ITSWriteable<IOpenCodeToolDefinition>> | IFunction<IOpenCodeToolDefinition>,
+): IOpenCodeToolDefinition
 {
 	if (typeof override === 'function')
 	{
