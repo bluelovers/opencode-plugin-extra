@@ -1,5 +1,5 @@
 import { Tool } from '@opencode/schema/tool'
-import { ISchemaToType } from './schema';
+import { ISchemaAllowedInput, ISchemaToType } from './schema';
 import { Schema } from 'effect'
 
 /**
@@ -12,7 +12,7 @@ export interface IOpenCodeToolResult<Metadata extends Record<string, unknown> = 
 	/**
 	 * 對應 definition.options.codemode.output
 	 */
-	output: Extract<CMOutput, Schema.Struct<any> | Schema.Codec<any, any, any, any>>["Type"];
+	output: ISchemaToType<Extract<CMOutput, ISchemaAllowedInput>>;
 	/**
 	 * 對應 definition.output
 	 */
