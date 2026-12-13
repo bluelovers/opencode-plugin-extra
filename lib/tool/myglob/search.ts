@@ -10,6 +10,7 @@ import { EnumOutputFormat, formatSearchContent, toPosixRelative } from "../../ou
 import { filterStringItems, resolveDeep, resolveLimit } from "@/util/options"
 import { createGlobMatcher } from "@/util/matcher"
 import type { IMyGlobInput, INormalizeSearchOptions } from "./schema.js"
+import { IOpenCodeToolResult } from '@/types/opencode-tool.js'
 
 /** 目錄忽略原因 (Ignore Reason)：指出搜尋目標被忽略規則 (Ignore Rule) 攔下的種類 */
 export enum EnumIgnoreReason
@@ -298,11 +299,11 @@ export type ISearchResultMetadata = {
 }
 
 /** 搜尋工具結果 (Search Tool Result)：結構化路徑、模型可讀內容與結果中繼資料 */
-export interface ISearchToolResult
+export interface ISearchToolResult extends IOpenCodeToolResult<ISearchResultMetadata, typeof SearchToolResultOutputSchema>
 {
-	output: { path: string }[]
-	content: string
-	metadata: ISearchResultMetadata
+	// output: { path: string }[]
+	// content: string
+	// metadata: ISearchResultMetadata
 }
 
 /**

@@ -24,7 +24,7 @@ import {
 	type IOpenCodePluginContext,
 	type IOpenCodeToolDefinition,
 } from "../types/opencode.js"
-import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
+import { typeOpenCodeToolDefinition, typeOpenCodeToolDefinitionWithCodemode } from '@/opencode/plugints';
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
@@ -178,7 +178,8 @@ export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCode
 			"Report effective configuration values: top-level keys (last defined document wins), " +
 			"policy evaluation order (earliest loaded first), and the permission verdict for an action. " +
 			"Reads only the project and global opencode.json(c) documents.",
-		options: { codemode: true },
+		/** 設計階段定義 codemode 輸出結構；註冊時以 `_disableCodemode` 關閉 */
+		options: { codemode: { output: EffectiveValueOutputSchema } },
 		input: EffectiveValueInputSchema,
 		output: EffectiveValueOutputSchema,
 		execute: async (raw, context) =>

@@ -39,7 +39,8 @@ import type { IPermissionObservation } from '@/types/opencode-permission'
 import { isOutsideLocation } from '@/util/location'
 import { createPermissionAuthorizer } from '@/opencode/permission.js'
 import { IMyToolDefinition } from '@/types/types.js'
-import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
+import { typeOpenCodeToolDefinitionWithCodemode } from '@/opencode/plugints';
+import { IOpenCodeToolResult } from '@/types/opencode-tool.js'
 
 /**
  * 建立 `myread` 的工具定義 (Tool Definition) 與其權限評估觀察 (Permission Observation)：
@@ -58,13 +59,14 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	 */
 	const authorize = createPermissionAuthorizer(ctx, observations)
 
-	const definition = typeOpenCodeToolDefinition({
+	const definition = typeOpenCodeToolDefinitionWithCodemode({
 		name: EnumMyToolName.MyRead,
 		description:
 			'Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.',
 		options: {
 			permission: EnumOpenCodeToolName.Read,
-			codemode: false,
+			/** 設計階段定義 codemode 輸出結構；註冊時以 `_disableCodemode` 關閉 */
+			codemode: { output: MyReadOutputSchema },
 		},
 		input: MyReadInputSchema,
 		output: MyReadOutputSchema,
@@ -124,7 +126,7 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 						truncated: next !== undefined,
 						oversized: false,
 					} satisfies IMyReadResultMetadata,
-				}
+				} satisfies IOpenCodeToolResult<IMyReadResultMetadata, typeof MyReadOutputSchema>
 			}
 
 			const { start, pastEndLines, selected, next, oversized } = resolveTextPage(
@@ -143,7 +145,7 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 					truncated: next !== undefined || oversized,
 					oversized,
 				} satisfies IMyReadResultMetadata,
-			}
+			} satisfies IOpenCodeToolResult<IMyReadResultMetadata, typeof MyReadOutputSchema>
 		},
 	})
 
