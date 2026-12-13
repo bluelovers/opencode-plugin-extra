@@ -79,3 +79,20 @@ export type INormalizeSearchOptions = ITSRefineOverrideTypeWithSameKeyOnly<IMyGl
 	pattern: readonly string[]
 	exclude: readonly string[]
 }>
+
+/**
+ * `myglob` 的權限評估中繼資料 (Permission Metadata)：
+ * 提供權限規則判定與拒絕說明所需的搜尋上下文。
+ */
+export type IMyGlobPermissionMetadata = {
+	/** 已解析的搜尋根目錄 (Search Root) */
+	root: string
+	/** 呼叫端提供的搜尋路徑 (Search Path) */
+	path: string
+	/** 是否搜尋點開頭 (Dot Path) 項目 */
+	hidden: boolean
+	/** 是否追隨符號連結 (Symbolic Link) */
+	follow: boolean
+	/** 回傳上限 (Limit) */
+	limit: number
+}

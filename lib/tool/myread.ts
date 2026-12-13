@@ -21,6 +21,8 @@ import {
 } from "../types/opencode.js"
 import {
 	IMyReadInput,
+	IMyReadPermissionMetadata,
+	IMyReadResultMetadata,
 	MyReadInputSchema,
 	MyReadOutputSchema,
 } from './myread/schema.js'
@@ -72,7 +74,7 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 			if (input.limit === 0) throw new Error("limit must be greater than 0")
 			const options = normalizeReadOptions(input)
 			const target = options.path
-			const metadata = {
+			const metadata: IMyReadPermissionMetadata = {
 				path: target,
 				offset: options.offset,
 				limit: options.limit,
@@ -114,7 +116,13 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 				return {
 					output: selected.map((content, index) => ({ line: start + index, content })),
 					content: formatDirectoryContent(target, start, selected, next),
-					metadata: { count: selected.length, offset: start, next, truncated: next !== undefined },
+					metadata: {
+						count: selected.length,
+						offset: start,
+						next,
+						truncated: next !== undefined,
+						oversized: false,
+					} satisfies IMyReadResultMetadata,
 				}
 			}
 
@@ -133,7 +141,7 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 					next,
 					truncated: next !== undefined || oversized,
 					oversized,
-				},
+				} satisfies IMyReadResultMetadata,
 			}
 		},
 	})

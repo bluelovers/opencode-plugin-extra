@@ -16,6 +16,7 @@ import {
 } from "../types/opencode.js"
 import {
 	IMyGlobInput,
+	IMyGlobPermissionMetadata,
 	INormalizeSearchOptions,
 	MyGlobInputSchema,
 	MyGlobOutputSchema,
@@ -168,7 +169,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 				options.exclude,
 			)
 			const resources = [...searchable, searchPath]
-			const metadata = {
+			const metadata: IMyGlobPermissionMetadata = {
 				root: searchPath,
 				path: options.path,
 				hidden: options.hidden,

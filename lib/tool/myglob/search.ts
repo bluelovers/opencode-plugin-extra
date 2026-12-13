@@ -286,12 +286,22 @@ export const collectSearchEntries = async (
 	return { found: found.sort(), truncated }
 }
 
-/** 搜尋工具結果 (Search Tool Result)：結構化路徑、模型可讀內容與計數中繼資料 */
+/** 搜尋結果中繼資料 (Result Metadata)：計數、截斷狀態與被忽略樣式清單 */
+export type ISearchResultMetadata = {
+	/** 符合項目總數 (Count) */
+	count: number
+	/** 收滿上限且仍有符合項目 */
+	truncated: boolean
+	/** 被忽略而未參與搜尋的樣式清單 (Ignored Patterns) */
+	ignored: readonly IPatternIgnoreVerdict[]
+}
+
+/** 搜尋工具結果 (Search Tool Result)：結構化路徑、模型可讀內容與結果中繼資料 */
 export interface ISearchToolResult
 {
 	output: { path: string }[]
 	content: string
-	metadata: { count: number; truncated: boolean; ignored: readonly IPatternIgnoreVerdict[] }
+	metadata: ISearchResultMetadata
 }
 
 /**
