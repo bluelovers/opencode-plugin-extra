@@ -6,7 +6,7 @@ import { Tool } from '@opencode/schema/tool'
 /**
  * 覆寫函式 (Override Function)：輸入現有定義，回傳取代後的定義。
  */
-export type IFnOverrideOpenCodeToolDefinition<T> = (definition: ITSWriteable<T>) => T;
+export type IFnOverrideOpenCodeToolDefinition<T extends IOpenCodeToolDefinition> = (definition: ITSWriteable<T>) => T;
 
 /**
  * 覆寫工具定義 (Tool Definition)：以物件片段合併，或以函式完整替換。
@@ -54,4 +54,18 @@ export function shouldReplaceBuiltInTool(replace: IReplaceBuiltInToolOption | un
 export function typeOpenCodeToolDefinition<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>): I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>
 {
 	return tool;
+}
+
+/**
+ * 停用 CodeMode (Code Mode)：將工具定義的 `options.codemode` 設為 `false` 後原樣回傳。
+ *
+ * OpenCode 內建工具皆為傳統模式 (Traditional Mode)，因此取代內建工具時
+ * 必須显式以 `codemode: false` 禁用 CodeMode，行為才與內建一致；
+ * 待 https://github.com/anomalyco/opencode/issues/69003 被接受後，
+ * 可改由正式機制處理，屆時本函式即可移除。
+ */
+export function _disableCodemode<T extends IOpenCodeToolDefinition>(definition: ITSWriteable<T>)
+{
+	(definition.options as ITSWriteable<IOpenCodeToolDefinition["options"]>).codemode = false;
+	return definition
 }

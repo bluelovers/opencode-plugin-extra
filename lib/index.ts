@@ -11,7 +11,7 @@ import { createMyReadTool } from './tool/myread.js'
 import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, EnumOpenCodeToolName } from './types/opencode-const.js'
 import { PLUGIN_ID, PLUGIN_NAMESPACE, EnumMyToolName, MY_TOOL_TO_BUILTIN } from './types/plugin-const.js'
 import { createEffectiveValueTool } from './tool/effective-value.js'
-import { overrideOpenCodeToolDefinition, shouldReplaceBuiltInTool, IReplaceBuiltInToolOption } from './opencode/plugints.js'
+import { overrideOpenCodeToolDefinition, shouldReplaceBuiltInTool, IReplaceBuiltInToolOption, _disableCodemode } from './opencode/plugints.js'
 
 /**
  * 插件設定 (Plugin Options)：`ctx.options` 內建為寬鬆的 Record，
@@ -71,13 +71,17 @@ export default Plugin.define({
 			/**
 			 * 命中判定交由 `shouldReplaceBuiltInTool`；命中時以內建名稱註冊同一定義，
 			 * 未命中則維持 `myglob` 名稱與內建工具並存。
+			 *
+			 * 內建工具為傳統模式 (Traditional Mode)，故一併以 `_disableCodemode`
+			 * 將 `codemode` 設為 `false` 才與內建行為一致；
+			 * 待 https://github.com/anomalyco/opencode/issues/69003 被接受後可移除。
 			 */
 			if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, EnumOpenCodeToolName.Glob))
 			{
 				editor.add(overrideOpenCodeToolDefinition(definition, (definition) =>
 				{
 					definition.name = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob]
-					return definition
+					return _disableCodemode(definition)
 				}))
 			}
 
