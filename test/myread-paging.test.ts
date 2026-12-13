@@ -158,19 +158,19 @@ describe("listDirectoryNames", () =>
 			entry("c", true),
 		])
 		t.assert.deepStrictEqual(names, [`a${path.sep}`, `c${path.sep}`, "a.txt", "b.txt"])
-		t.assert.snapshot(names)
+		/** 快照以正斜線標準化：平台分隔符屬環境差異，不應造成跨環境快照變動 */
+		t.assert.snapshot(names.map((name) => name.split(path.sep).join("/")))
 	})
 })
 
 describe("formatFileContent", () =>
 {
-	test("prefixes each line with its number and appends the truncation notice", (t: test.TestContext) =>
+	test("renders the range header, line prefixes, and truncation notice", (t: test.TestContext) =>
 	{
 		const content = formatFileContent("src/a.ts", 3, ["x", "y"], { next: 5 })
-		t.assert.strictEqual(
-			content,
-			"Read file src/a.ts, lines 3-4\n3: x\n4: y\n[Output truncated. Continue reading with offset: 5]",
-		)
+		t.assert.match(content, /^Read file src\/a\.ts, lines 3-4/)
+		t.assert.match(content, /\n3: x\n4: y\n/)
+		t.assert.match(content, /\[Output truncated\. Continue reading with offset: 5\]$/)
 		t.assert.snapshot(content)
 	})
 
@@ -187,10 +187,9 @@ describe("formatDirectoryContent", () =>
 	test("lists entries under the range header with the shared notice", (t: test.TestContext) =>
 	{
 		const content = formatDirectoryContent("src", 1, ["a/", "b.txt"], 3)
-		t.assert.strictEqual(
-			content,
-			"Read directory src, entries 1-2\na/\nb.txt\n[Output truncated. Continue reading with offset: 3]",
-		)
+		t.assert.match(content, /^Read directory src, entries 1-2/)
+		t.assert.match(content, /\na\/\nb\.txt\n/)
+		t.assert.match(content, /\[Output truncated\. Continue reading with offset: 3\]$/)
 		t.assert.snapshot(content)
 	})
 })

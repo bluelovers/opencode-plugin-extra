@@ -19,14 +19,11 @@ describe("normalizeSearchOptions", () =>
 	test("applies built-in defaults for unspecified fields", (t: test.TestContext) =>
 	{
 		const options = normalizeSearchOptions({ pattern: "**/*.ts" })
-		t.assert.strictEqual(options.path, ".")
-		t.assert.strictEqual(options.hidden, false)
-		t.assert.strictEqual(options.follow, false)
-		t.assert.strictEqual(options.showDirectories, false)
-		t.assert.strictEqual(options.noShowFiles, false)
-		t.assert.strictEqual(options.limit, DEFAULT_SEARCH_LIMIT)
-		t.assert.strictEqual(options.deep, undefined)
-		t.assert.strictEqual(options.format, EnumOutputFormat.REPORT)
+		t.assert.partialDeepStrictEqual(options, {
+			path: ".",
+			limit: DEFAULT_SEARCH_LIMIT,
+			format: EnumOutputFormat.REPORT,
+		})
 		t.assert.snapshot(options)
 	})
 
@@ -45,17 +42,19 @@ describe("normalizeSearchOptions", () =>
 		t.assert.deepStrictEqual(normalizeSearchOptions({ pattern: "[1,2]" }).pattern, ["[1,2]"])
 	})
 
-	test("filters non-string excludes and resolves limit and format", (t: test.TestContext) =>
+	test("filters non-string exclude entries", (t: test.TestContext) =>
 	{
 		const options = normalizeSearchOptions({
 			pattern: "*",
 			exclude: ["dist", 42] as unknown as string[],
-			limit: 5,
-			format: EnumOutputFormat.LIST,
 		})
 		t.assert.deepStrictEqual(options.exclude, ["dist"])
-		t.assert.strictEqual(options.limit, 5)
-		t.assert.strictEqual(options.format, EnumOutputFormat.LIST)
+	})
+
+	test("keeps explicit limit and format", (t: test.TestContext) =>
+	{
+		const options = normalizeSearchOptions({ pattern: "*", limit: 5, format: EnumOutputFormat.LIST })
+		t.assert.partialDeepStrictEqual(options, { limit: 5, format: EnumOutputFormat.LIST })
 	})
 })
 
@@ -93,11 +92,14 @@ describe("ignoreReasonOf", () =>
 		t.assert.strictEqual(ignoreReasonOf(location, root, "/project/dist/sub", false, ["dist/**"]), EnumIgnoreReason.EXCLUDE)
 		t.assert.strictEqual(ignoreReasonOf(location, root, "/project/src", false, ["dist"]), undefined)
 	})
+})
 
-	test("assertSearchable throws with the reason detail for ignored targets", (t: test.TestContext) =>
+describe("assertSearchable", () =>
+{
+	test("throws with the reason detail for ignored targets", (t: test.TestContext) =>
 	{
 		t.assert.throws(
-			() => assertSearchable(location, root, "/project/.git", ".git", false, []),
+			() => assertSearchable("/project", "/project", "/project/.git", ".git", false, []),
 			/Search path is ignored: \.git \(the \.git directory is always excluded\)/,
 		)
 	})
