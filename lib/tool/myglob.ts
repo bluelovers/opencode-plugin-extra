@@ -8,8 +8,8 @@
 import { Entry, globStream, Options as IFastGlobOptions } from "fast-glob"
 import { stat } from "node:fs/promises"
 import path from "upath2"
-import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION } from "../types/opencode-const.js"
-import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
+import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, EnumOpenCodeToolName } from "../types/opencode-const.js"
+import { EnumMyToolName } from "../types/plugin-const.js"
 import {
 	type IOpenCodePluginContext,
 
@@ -129,11 +129,11 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	 * packages/cli/script/ripgrep.ts
 	 */
 	const definition = typeOpenCodeToolDefinition({
-		name: TOOL_NAME_MYGLOB,
+		name: EnumMyToolName.MyGlob,
 		description:
 			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
 		options: {
-			permission: OPENCODE_GLOB_ACTION,
+			permission: EnumOpenCodeToolName.Glob,
 			codemode: false,
 		},
 		input: MyGlobInputSchema,
@@ -192,7 +192,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 					metadata,
 				})
 			}
-			await authorize({ context, action: OPENCODE_GLOB_ACTION, resources, save: ["*"], metadata })
+			await authorize({ context, action: EnumOpenCodeToolName.Glob, resources, save: ["*"], metadata })
 
 			const collection = await collectSearchEntries(search(root, { ...options, pattern: searchable }), options.limit)
 			return buildSearchResult(ctx.location.directory, root, collection, options.format, ignored)

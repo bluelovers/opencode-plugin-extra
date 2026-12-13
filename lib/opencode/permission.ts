@@ -14,6 +14,7 @@ import {
 } from "@/types/opencode-permission"
 import { isToolError } from "@/opencode/error"
 import { createGlobMatcher } from "@/util/matcher"
+import { IOpenCodePermissionActionName } from '@/types/opencode-const.js'
 
 /**
  * 權限評估請求 (Permission Authorize Input)：
@@ -24,7 +25,7 @@ export interface IPermissionAuthorizeInput<Metadata extends Record<string, unkno
 	/** 本次工具呼叫的執行脈絡 (Execute Context) */
 	readonly context: IOpenCodeToolContext
 	/** 要評估的權限動作 (Permission Action) */
-	readonly action: string
+	readonly action: IOpenCodePermissionActionName
 	/** 動作所指向的資源 (Resource) */
 	readonly resources: readonly string[]
 	/** 評估通過時一併儲存的規則 (Save) */

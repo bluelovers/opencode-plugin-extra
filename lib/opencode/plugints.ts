@@ -1,5 +1,6 @@
-import { ITSWriteable } from 'ts-type';
+import { ITSPartialRecord, ITSWriteable } from 'ts-type';
 import { I_OpenCodeToolDefinition, IOpenCodeToolDefinition } from '../types/opencode.js';
+import { EnumOpenCodeToolName } from '../types/opencode-const.js';
 import { Tool } from '@opencode/schema/tool'
 
 /**
@@ -28,6 +29,22 @@ export function overrideOpenCodeToolDefinition(definition: IOpenCodeToolDefiniti
 		...definition,
 		...override,
 	};
+}
+
+/**
+ * 是否取代內建工具選項 (Replace Built-in Tool Option)：
+ * `true` 為全部取代，或以內建工具名稱逐項指定。
+ */
+export type IReplaceBuiltInToolOption = boolean | ITSPartialRecord<EnumOpenCodeToolName, boolean>
+
+/**
+ * 內建工具取代判定 (Replace Built-in Tool)：
+ * `replace` 為全域 `true`，或逐項設定中該工具為 `true` 時生效；未設定維持內建工具。
+ */
+export function shouldReplaceBuiltInTool(replace: IReplaceBuiltInToolOption | undefined, toolName: EnumOpenCodeToolName): boolean
+{
+	return replace === true
+		|| (typeof replace === 'object' && replace[toolName] === true)
 }
 
 /**

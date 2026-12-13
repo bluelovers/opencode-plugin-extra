@@ -12,9 +12,9 @@ import { stat, readdir, readFile } from "node:fs/promises"
 import path from "upath2"
 import {
 	OPENCODE_EXTERNAL_DIRECTORY_ACTION,
-	OPENCODE_READ_ACTION,
+	EnumOpenCodeToolName,
 } from "../types/opencode-const.js"
-import { TOOL_NAME_MYREAD } from "../types/plugin-const.js"
+import { EnumMyToolName } from "../types/plugin-const.js"
 import {
 	type IOpenCodePluginContext,
 
@@ -59,11 +59,11 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	const authorize = createPermissionAuthorizer(ctx, observations)
 
 	const definition = typeOpenCodeToolDefinition({
-		name: TOOL_NAME_MYREAD,
+		name: EnumMyToolName.MyRead,
 		description:
 			'Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.',
 		options: {
-			permission: OPENCODE_READ_ACTION,
+			permission: EnumOpenCodeToolName.Read,
 			codemode: false,
 		},
 		input: MyReadInputSchema,
@@ -103,7 +103,7 @@ export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 					metadata,
 				})
 			}
-			await authorize({ context, action: OPENCODE_READ_ACTION, resources: [target], metadata })
+			await authorize({ context, action: EnumOpenCodeToolName.Read, resources: [target], metadata })
 
 			/**
 			 * 目錄走列舉 (Directory Listing)：排序後以 offset / limit 截取並在還有剩餘時輸出續頁指標 (Next)，
