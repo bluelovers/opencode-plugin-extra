@@ -25,7 +25,7 @@
   "typings": "dist/index.d.ts",
   "scripts": {
     "coverage": "pnpm run test --coverage",
-    "test": "node --run test:node --",
+    "test": "node --run test:tsc:all && node --run test:node --",
     "test:jest": "jest --passWithNoTests",
     "test:jest:clearCache": "jest --clearCache",
     "test:jest:coverage": "node --run test:jest -- --coverage",
