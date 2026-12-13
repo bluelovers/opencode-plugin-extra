@@ -4,11 +4,11 @@ Object.defineProperty(exports, '__esModule', { value: true });
 
 var plugin = require('@opencode/plugin');
 var tool = require('@opencode/schema/tool');
-var effect = require('effect');
 var fastGlob = require('fast-glob');
 var promises = require('node:fs/promises');
 var path = require('node:path');
 var picomatch = require('picomatch');
+var effect = require('effect');
 var jsoncHandler = require('jsonc-handler');
 var os = require('node:os');
 
@@ -193,6 +193,18 @@ let EnumRejectionTrigger = /*#__PURE__*/function (EnumRejectionTrigger) {
   EnumRejectionTrigger["UNKNOWN"] = "unknown";
   return EnumRejectionTrigger;
 }({});
+const readEvidence = error => {
+  var _detail$rules;
+  const detail = asRecordEnsure(error.error);
+  const outerRules = asRecordEnsure(error)["rules"];
+  return {
+    rules: normalizePermissionRules((_detail$rules = detail["rules"]) !== null && _detail$rules !== void 0 ? _detail$rules : outerRules),
+    reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
+    message: error.message,
+    feedback: typeof detail["feedback"] === "string" ? detail["feedback"] : undefined
+  };
+};
+
 let EnumOutputFormat = /*#__PURE__*/function (EnumOutputFormat) {
   EnumOutputFormat["REPORT"] = "report";
   EnumOutputFormat["LIST"] = "list";
@@ -305,6 +317,12 @@ const MyGlobInputSchema = /*#__PURE__*/effect.Schema.Struct({
   follow: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
     description: "Follow symbolic links (default: false)."
   })),
+  showDirectories: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
+    description: "Include directories in the results (default: false)."
+  })),
+  noShowFiles: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
+    description: "Exclude files from the results (default: false)."
+  })),
   limit: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Number.annotate({
     description: `Maximum number of matching files to return (default: ${DEFAULT_SEARCH_LIMIT})`
   })),
@@ -318,58 +336,66 @@ const MyGlobInputSchema = /*#__PURE__*/effect.Schema.Struct({
 const MyGlobOutputSchema = /*#__PURE__*/effect.Schema.Array(/*#__PURE__*/effect.Schema.Struct({
   path: effect.Schema.String
 }));
+
+const isToolError = value => asRecordEnsure(value)["_tag"] === "Tool.Error";
+
+const resolveIntegerOption = (value, isValid) => typeof value === "number" && Number.isFinite(value) && isValid(value) ? Math.floor(value) : undefined;
+const resolveLimit = value => {
+  var _resolveIntegerOption;
+  return (_resolveIntegerOption = resolveIntegerOption(value, limit => limit > 0)) !== null && _resolveIntegerOption !== void 0 ? _resolveIntegerOption : DEFAULT_SEARCH_LIMIT;
+};
+const filterStringItems = value => value.filter(item => typeof item === "string");
+const resolveDeep = value => resolveIntegerOption(value, deep => deep >= 0);
+
 var EnumIgnoreReason = /*#__PURE__*/function (EnumIgnoreReason) {
   EnumIgnoreReason["VCS"] = "vcs";
   EnumIgnoreReason["HIDDEN"] = "hidden";
   EnumIgnoreReason["EXCLUDE"] = "exclude";
   return EnumIgnoreReason;
 }(EnumIgnoreReason || {});
-const isToolError = value => asRecordEnsure(value)["_tag"] === "Tool.Error";
-const readEvidence = error => {
-  var _detail$rules;
-  const detail = asRecordEnsure(error.error);
-  const outerRules = asRecordEnsure(error)["rules"];
-  return {
-    rules: normalizePermissionRules((_detail$rules = detail["rules"]) !== null && _detail$rules !== void 0 ? _detail$rules : outerRules),
-    reason: typeof detail["reason"] === "string" ? detail["reason"] : undefined,
-    message: error.message,
-    feedback: typeof detail["feedback"] === "string" ? detail["feedback"] : undefined
-  };
-};
+const createGlobMatcher = resource => picomatch(resource, {
+  dot: true,
+  nonegate: true
+});
 const ruleMatches = (rule, action, resources) => {
   if (rule.action !== action && rule.action !== "*") return false;
-  const matcher = picomatch(rule.resource, {
-    dot: true,
-    nonegate: true
-  });
+  const matcher = createGlobMatcher(rule.resource);
   return resources.some(resource => matcher(resource));
 };
+const IGNORE_PATTERN_VCS = "**/.git/**";
+const IGNORE_PATTERN_HIDDEN = "**/.*";
 async function* search(root, options) {
   const {
-    patterns,
-    excludes,
+    pattern,
+    exclude,
     hidden,
     follow,
     deep
   } = options;
   try {
-    const stream = fastGlob.globStream(patterns, {
+    let opts = {
       cwd: root,
       absolute: true,
-      ...(deep === undefined ? {} : {
-        deep
-      }),
       dot: hidden,
-      onlyFiles: true,
       followSymbolicLinks: follow,
       suppressErrors: true,
       objectMode: true,
-      ignore: [...(hidden ? ["**/.git/**"] : ["**/.git/**", "**/.*"]), ...excludes],
-      unique: true
-    });
+      ignore: [IGNORE_PATTERN_VCS, ...(hidden ? [] : [IGNORE_PATTERN_HIDDEN]), ...exclude],
+      unique: true,
+      markDirectories: true
+    };
+    if (typeof deep === 'number') {
+      opts.deep = deep;
+    }
+    if (options.noShowFiles && options.showDirectories) {
+      opts.onlyDirectories = true;
+    } else if (!options.noShowFiles && !options.showDirectories) {
+      opts.onlyFiles = true;
+    }
+    const stream = fastGlob.globStream(pattern, opts);
     for await (const entry of stream) yield entry;
   } catch (error) {
-    throw new Error(`Invalid glob in pattern ${patterns.join(", ")}: ${String(error)}`);
+    throw new Error(`Invalid glob in pattern ${pattern.join(", ")}: ${String(error)}`);
   }
 }
 const isOutsideLocation = (root, location) => {
@@ -398,23 +424,19 @@ const ignoreReasonOf = (location, root, target, hidden, excludes) => {
   if (excludes.length > 0) {
     const relative = toPosixRelative(root, target);
     const excluded = excludes.some(pattern => {
-      const tester = picomatch(pattern, {
-        dot: true,
-        nonegate: true
-      });
+      const tester = createGlobMatcher(pattern);
       return tester(relative) || tester(`${relative}/**`);
     });
     if (excluded) return EnumIgnoreReason.EXCLUDE;
   }
   return undefined;
 };
-const resolveLimit = value => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_SEARCH_LIMIT;
 const parseJsonPatternList = value => {
   if (!value.startsWith("[") && !value.startsWith('"')) return undefined;
   try {
     const parsed = JSON.parse(value);
     if (Array.isArray(parsed)) {
-      const items = parsed.filter(item => typeof item === "string");
+      const items = filterStringItems(parsed);
       return items.length > 0 && items.length === parsed.length ? items : undefined;
     }
     return typeof parsed === "string" ? [parsed] : undefined;
@@ -425,10 +447,30 @@ const parseJsonPatternList = value => {
 const normalizePatterns = value => {
   var _parseJsonPatternList;
   if (typeof value === "string") return (_parseJsonPatternList = parseJsonPatternList(value)) !== null && _parseJsonPatternList !== void 0 ? _parseJsonPatternList : [value];
-  return Array.isArray(value) ? value.filter(item => typeof item === "string") : [];
+  return Array.isArray(value) ? filterStringItems(value) : [];
 };
 const resolveFormat = value => value === EnumOutputFormat.LIST ? EnumOutputFormat.LIST : EnumOutputFormat.REPORT;
-const resolveDeep = value => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+const normalizeSearchOptions = input => {
+  var _input$hidden, _input$follow, _input$showDirectorie, _input$noShowFiles;
+  const {
+    path,
+    ...rest
+  } = input;
+  const requestedPath = path === "undefined" || path === "null" ? undefined : path;
+  return {
+    ...rest,
+    path: requestedPath !== null && requestedPath !== void 0 ? requestedPath : ".",
+    pattern: normalizePatterns(input.pattern),
+    exclude: normalizePatterns(input.exclude),
+    hidden: (_input$hidden = input.hidden) !== null && _input$hidden !== void 0 ? _input$hidden : false,
+    follow: (_input$follow = input.follow) !== null && _input$follow !== void 0 ? _input$follow : false,
+    showDirectories: (_input$showDirectorie = input.showDirectories) !== null && _input$showDirectorie !== void 0 ? _input$showDirectorie : false,
+    noShowFiles: (_input$noShowFiles = input.noShowFiles) !== null && _input$noShowFiles !== void 0 ? _input$noShowFiles : false,
+    limit: resolveLimit(input.limit),
+    deep: resolveDeep(input.deep),
+    format: resolveFormat(input.format)
+  };
+};
 const createMyGlobTool = ctx => {
   const observations = new Map();
   const explainRejection = async (error, observation, action, resources, context) => {
@@ -476,29 +518,20 @@ const createMyGlobTool = ctx => {
     input: MyGlobInputSchema,
     output: MyGlobOutputSchema,
     execute: async (raw, context) => {
-      var _input$hidden, _input$follow;
-      const input = raw;
-      const requestedPath = input.path === "undefined" || input.path === "null" ? undefined : input.path;
-      const searchPath = requestedPath !== null && requestedPath !== void 0 ? requestedPath : ".";
-      const hidden = (_input$hidden = input.hidden) !== null && _input$hidden !== void 0 ? _input$hidden : false;
-      const follow = (_input$follow = input.follow) !== null && _input$follow !== void 0 ? _input$follow : false;
-      const limit = resolveLimit(input.limit);
-      const deep = resolveDeep(input.deep);
-      const format = resolveFormat(input.format);
-      const patterns = normalizePatterns(input.pattern);
-      const excludes = normalizePatterns(input.exclude);
-      if (patterns.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
-      if (patterns.length > 1 && patterns.some(pattern => path.isAbsolute(pattern))) {
+      const options = normalizeSearchOptions(raw);
+      const searchPath = options.path;
+      if (options.pattern.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
+      if (options.pattern.length > 1 && options.pattern.some(pattern => path.isAbsolute(pattern))) {
         throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
       }
-      const resources = [...patterns, searchPath];
+      const resources = [...options.pattern, searchPath];
       const callID = String(context.id);
       const metadata = {
         root: searchPath,
-        path: requestedPath,
-        hidden,
-        follow,
-        limit
+        path: options.path,
+        hidden: options.hidden,
+        follow: options.follow,
+        limit: options.limit
       };
       const authorize = async (action, actionResources, save) => {
         observations.delete(callID);
@@ -528,13 +561,13 @@ const createMyGlobTool = ctx => {
       if (!stats) throw new Error(`Search path does not exist: ${searchPath}`);
       if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`);
       const assertSearchable = (target, label) => {
-        const reason = ignoreReasonOf(ctx.location.directory, root, target, hidden, excludes);
+        const reason = ignoreReasonOf(ctx.location.directory, root, target, options.hidden, options.exclude);
         if (reason) {
           throw new Error(`Search path is ignored: ${label} (${IGNORE_REASON_DETAIL[reason]})`);
         }
       };
       assertSearchable(root, searchPath);
-      for (const pattern of patterns) {
+      for (const pattern of options.pattern) {
         const prefix = literalDirectoryPrefix(pattern);
         if (!prefix) continue;
         const label = path.isAbsolute(prefix) ? prefix : searchPath === "." ? prefix : `${searchPath}/${prefix}`;
@@ -546,14 +579,8 @@ const createMyGlobTool = ctx => {
       await authorize(OPENCODE_GLOB_ACTION, resources, ["*"]);
       const found = [];
       let truncated = false;
-      for await (const absolute of search(root, {
-        patterns,
-        excludes,
-        hidden,
-        follow,
-        deep
-      })) {
-        if (found.length >= limit) {
+      for await (const absolute of search(root, options)) {
+        if (found.length >= options.limit) {
           truncated = true;
           break;
         }
@@ -568,7 +595,7 @@ const createMyGlobTool = ctx => {
           root,
           paths: sorted,
           truncated,
-          format
+          format: options.format
         }),
         metadata: {
           count: sorted.length,
