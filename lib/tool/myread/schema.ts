@@ -9,13 +9,13 @@ import { ISchemaToType } from '@/types/schema';
 export const MyReadInputSchema = Schema.Struct({
 	/** 要讀取的檔案或目錄路徑 (Path)；目錄時列出其內容 */
 	path: Schema.String.annotate({ description: "File or directory path to read." }),
-	/** 起始行號 (Line Number)；未指定或無效時從第 1 行開始 */
+	/** 起始行號 (Line Number)；未指定或無效值時從第 1 行開始，負值與內建 read 一致改讀尾段 (Tail) */
 	offset: Schema.optional(
 		Schema.Number.annotate({ description: "Line number to start reading from (default: 1)." }),
 	),
-	/** 單次讀取行數上限 (Read Limit)；未指定或無效時使用內建 read 的預設值 */
+	/** 單次讀取行數上限 (Read Limit)；未指定或無效值時使用內建 read 的預設值，0 值與內建 read 一致拒絕 */
 	limit: Schema.optional(
-		Schema.Number.annotate({ description: `Maximum number of lines to read (default: ${DEFAULT_READ_LIMIT}).` }),
+		Schema.Number.annotate({ description: `Maximum number of lines to read (defaults to and capped at ${DEFAULT_READ_LIMIT}).` }),
 	),
 });
 
