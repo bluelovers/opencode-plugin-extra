@@ -25,6 +25,7 @@ import {
 	type IOpenCodeToolDefinition,
 } from "../types/opencode.js"
 import { typeOpenCodeToolDefinition, typeOpenCodeToolDefinitionWithCodemode } from '@/opencode/plugints';
+import { IOpenCodeToolResult } from '@/types/opencode-tool.js'
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]
@@ -289,6 +290,6 @@ export const createEffectiveValueTool = (ctx: IOpenCodePluginContext): IOpenCode
 				},
 				content: lines.join("\n"),
 				metadata: { documents: collection.entries.length, keys: keys.length },
-			}
+			} satisfies IOpenCodeToolResult<Record<string, unknown>, typeof EffectiveValueOutputSchema>
 		},
 	}))
