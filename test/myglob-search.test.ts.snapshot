@@ -1,0 +1,43 @@
+exports[`buildSearchResult > maps absolute paths to location-relative posix paths with a report 1`] = `
+"/project/src\\n---\\na.ts\\nb.ts\\n(total: 2 files)"
+`;
+
+exports[`buildSearchResult > marks truncation in metadata for a list 1`] = `
+"/project/src/a.ts\\n\\n(Results are truncated: showing first 1 results. Consider using a more specific path or pattern.)"
+`;
+
+exports[`collectSearchEntries > sorts matches and reports no truncation below the limit 1`] = `
+{
+  "found": [
+    "a.ts",
+    "b.ts"
+  ],
+  "truncated": false
+}
+`;
+
+exports[`collectSearchEntries > stops consuming the stream at the limit and flags truncation 1`] = `
+{
+  "found": [
+    "a",
+    "b"
+  ],
+  "truncated": true
+}
+`;
+
+exports[`normalizeSearchOptions > applies built-in defaults for unspecified fields 1`] = `
+{
+  "pattern": [
+    "**/*.ts"
+  ],
+  "path": ".",
+  "exclude": [],
+  "hidden": false,
+  "follow": false,
+  "showDirectories": false,
+  "noShowFiles": false,
+  "limit": 100,
+  "format": "report"
+}
+`;
