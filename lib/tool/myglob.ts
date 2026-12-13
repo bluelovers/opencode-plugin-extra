@@ -12,7 +12,6 @@ import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, EnumOpenCodeToolName } from "../typ
 import { EnumMyToolName } from "../types/plugin-const.js"
 import {
 	type IOpenCodePluginContext,
-
 } from "../types/opencode.js"
 import {
 	IMyGlobInput,
@@ -30,6 +29,7 @@ import {
 	IGNORE_PATTERN_HIDDEN,
 	IGNORE_PATTERN_VCS,
 	normalizeSearchOptions,
+	SearchToolResultOutputSchema,
 } from './myglob/search.js'
 import {
 	type IPermissionObservation,
@@ -37,7 +37,11 @@ import {
 import { isOutsideLocation } from '@/util/location';
 import { createPermissionAuthorizer } from '@/opencode/permission.js';
 import { IMyToolDefinition } from '@/types/types.js'
-import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
+import {
+	typeOpenCodeToolDefinition,
+	typeOpenCodeToolDefinitionWithCodemode,
+	typeToolDefinitionOptions
+} from '@/opencode/plugints';
 
 /**
  * 以 `fast-glob` 的 `globStream` 搜尋 root 下符合樣式的絕對路徑 (Absolute Path)，
@@ -128,13 +132,15 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	 * packages/core/src/ripgrep.ts
 	 * packages/cli/script/ripgrep.ts
 	 */
-	const definition = typeOpenCodeToolDefinition({
+	const definition = typeOpenCodeToolDefinitionWithCodemode({
 		name: EnumMyToolName.MyGlob,
 		description:
 			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
 		options: {
 			permission: EnumOpenCodeToolName.Glob,
-			codemode: false,
+			codemode: {
+				output: SearchToolResultOutputSchema,
+			},
 		},
 		input: MyGlobInputSchema,
 		output: MyGlobOutputSchema,

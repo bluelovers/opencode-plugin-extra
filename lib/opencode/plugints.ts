@@ -1,7 +1,8 @@
-import { ITSPartialRecord, ITSWriteable } from 'ts-type';
+import { ITSPartialRecord, ITSRequiredWith, ITSWriteable, ITSRefineOverrideLooseTypeWithSameKeyOnly, ITSOverwrite } from 'ts-type';
 import { I_OpenCodeToolDefinition, IOpenCodeToolDefinition } from '../types/opencode.js';
 import { EnumOpenCodeToolName } from '../types/opencode-const.js';
 import { Tool } from '@opencode/schema/tool'
+import { PLUGIN_NAMESPACE } from '@/types/plugin-const.js';
 
 /**
  * 覆寫函式 (Override Function)：輸入現有定義，回傳取代後的定義。
@@ -53,7 +54,20 @@ export function shouldReplaceBuiltInTool(replace: IReplaceBuiltInToolOption | un
  */
 export function typeOpenCodeToolDefinition<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>): I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>
 {
-	return tool;
+	return tool as any;
+}
+
+/**
+ * 以恆等方式保留型別推導 (Type Inference)：`tool` 原樣回傳，
+ * 使 `Input` / `Output` 等泛型由實參推導。
+ *
+ * 與 `typeOpenCodeToolDefinition` 的差異在於參數收緊為 `IToolDefinitionWithCodemodeObject`：
+ * `options.codemode` 必須為物件形式且必含 `output` 欄位（不可為 `boolean` 或缺項），
+ * `permission` 亦限縮為 `EnumOpenCodeToolName`，由編譯期攔下未描述輸出結構的定義。
+ */
+export function typeOpenCodeToolDefinitionWithCodemode<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: IToolDefinitionWithCodemodeObject<I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>>): IToolDefinitionWithCodemodeObject<I_OpenCodeToolDefinition<Input, Output, CMInput, CMOutput>>
+{
+	return tool as any;
 }
 
 /**
@@ -66,6 +80,41 @@ export function typeOpenCodeToolDefinition<Input extends Tool.ValueSchema<any>, 
  */
 export function _disableCodemode<T extends IOpenCodeToolDefinition>(definition: ITSWriteable<T>)
 {
-	(definition.options as ITSWriteable<IOpenCodeToolDefinition["options"]>).codemode = false;
+	(definition.options as ITSWriteable<IToolDefinitionOptions<T>>).codemode = false;
 	return definition
+}
+
+export type IToolDefinitionOptions<T extends IOpenCodeToolDefinition = IOpenCodeToolDefinition> = T["options"];
+
+export type IToolDefinitionOptionsCodemode<T extends IToolDefinitionOptions> = T["codemode"];
+
+export type IExcludeBooleanObject<T> = Exclude<T, boolean>;
+
+export type IToolDefinitionOptionsCodemodeObject<T extends IToolDefinitionOptions> = T extends { codemode?: infer CM }
+	? Exclude<NonNullable<CM>, boolean> extends infer Obj extends object
+		? Obj
+		: never
+	: never;
+
+/**
+ * codemode.output 對應 ISearchToolResult 的 output 欄位
+ */
+export type IToolDefinitionOptionsWithCodemodeObject<T extends IOpenCodeToolDefinition> = Omit<ITSWriteable<IToolDefinitionOptions<T>>, "codemode"> & {
+	codemode: ITSRequiredWith<IToolDefinitionOptionsCodemodeObject<IToolDefinitionOptions<T>>, 'output'>
+};
+
+export type IToolDefinitionWithCodemodeObject<T extends IOpenCodeToolDefinition> = Omit<ITSWriteable<T>, "options"> & {
+	options: ITSOverwrite<IToolDefinitionOptionsWithCodemodeObject<T>, {
+		permission: EnumOpenCodeToolName;
+	}>;
+};
+
+/**
+ *
+ * @opencode/schema/dist/tool.d.ts
+ */
+export function typeToolDefinitionOptions<const T extends IOpenCodeToolDefinition>(options: IToolDefinitionOptionsWithCodemodeObject<T>)
+{
+	options.namespace = PLUGIN_NAMESPACE;
+	return options
 }

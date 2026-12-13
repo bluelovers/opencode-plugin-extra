@@ -5,6 +5,7 @@
  */
 import path from "upath2"
 import globParent from "glob-parent"
+import { Schema } from "effect"
 import { EnumOutputFormat, formatSearchContent, toPosixRelative } from "../../output-format.js"
 import { filterStringItems, resolveDeep, resolveLimit } from "@/util/options"
 import { createGlobMatcher } from "@/util/matcher"
@@ -303,6 +304,17 @@ export interface ISearchToolResult
 	content: string
 	metadata: ISearchResultMetadata
 }
+
+/**
+ * CodeMode 輸出結構 (Codemode Output Schema)：描述 `ISearchToolResult.output`
+ * 的結構化路徑清單，供工具定義的 `options.codemode.output` 引用，
+ * 取代未描述輸出的 `null` 佔位值。
+ */
+export const SearchToolResultOutputSchema = Schema.Array(
+	Schema.Struct({
+		path: Schema.String,
+	}),
+)
 
 /**
  * 組裝搜尋結果：絕對路徑轉為 Location 相對 POSIX 形式作為結構化輸出，
