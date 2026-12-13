@@ -73,6 +73,10 @@ export function typeOpenCodeToolDefinitionWithCodemode<Input extends Tool.ValueS
 /**
  * 停用 CodeMode (Code Mode)：將工具定義的 `options.codemode` 設為 `false` 後原樣回傳。
  *
+ * 設計階段先以 `typeOpenCodeToolDefinitionWithCodemode` 定義 codemode 輸出結構；
+ * 實際註冊工具時才以本函式關閉 CodeMode——同一份定義原樣保留，
+ * 藉此預留未來直接啟用 codemode 模式的機制。
+ *
  * OpenCode 內建工具皆為傳統模式 (Traditional Mode)，因此取代內建工具時
  * 必須显式以 `codemode: false` 禁用 CodeMode，行為才與內建一致；
  * 待 https://github.com/anomalyco/opencode/issues/69003 被接受後，

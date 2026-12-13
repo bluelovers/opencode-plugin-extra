@@ -65,8 +65,8 @@ export default Plugin.define({
 				description: 'Arise namespace',
 			})
 
-			editor.add(definition)
-			editor.add(readDefinition)
+			editor.add(_disableCodemode(definition))
+			editor.add(_disableCodemode(readDefinition))
 
 			/**
 			 * 命中判定交由 `shouldReplaceBuiltInTool`；命中時以內建名稱註冊同一定義，
