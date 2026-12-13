@@ -38,4 +38,4 @@ export interface IMyReadInput extends ISchemaToType<typeof MyReadInputSchema>
  * 欄位由 `IMyReadInput`（源自 `MyReadInputSchema`）衍生，
  * schema 欄位變更時自動反映至此，不另行宣告。
  */
-export type INormalizeReadOptions = Readonly<Required<IMyReadInput>>
+export type INormalizeReadOptions = Required<IMyReadInput>
