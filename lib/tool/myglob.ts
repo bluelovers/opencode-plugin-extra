@@ -21,7 +21,7 @@ import {
 	MyGlobOutputSchema,
 } from './myglob/schema.js'
 import {
-	assertPatternPrefixesSearchable,
+	resolveSearchPatterns,
 	assertSearchable,
 	assertSearchablePatterns,
 	buildSearchResult,
@@ -141,14 +141,6 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 			const options = normalizeSearchOptions(raw as IMyGlobInput)
 			const searchPath = options.path
 			assertSearchablePatterns(options.pattern)
-			const resources = [...options.pattern, searchPath]
-			const metadata = {
-				root: searchPath,
-				path: options.path,
-				hidden: options.hidden,
-				follow: options.follow,
-				limit: options.limit,
-			}
 
 			const root = path.resolve(ctx.location.directory, searchPath)
 			/**
@@ -160,8 +152,14 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 			if (!stats) throw new Error(`Search path does not exist: ${searchPath}`)
 			if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`)
 
+			/** 搜尋根目錄必須可搜尋：根被忽略時任何樣式都無法產生結果 */
 			assertSearchable(ctx.location.directory, root, root, searchPath, options.hidden, options.exclude)
-			assertPatternPrefixesSearchable(
+			/**
+			 * 樣式同時含合法與被忽略路徑時仍允許搜尋：
+			 * 保留可搜尋樣式繼續執行，被忽略清單交由結果標示其無效；
+			 * 全部被忽略時由 resolveSearchPatterns 直接拋錯。
+			 */
+			const { searchable, ignored } = resolveSearchPatterns(
 				ctx.location.directory,
 				root,
 				searchPath,
@@ -169,6 +167,14 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 				options.hidden,
 				options.exclude,
 			)
+			const resources = [...searchable, searchPath]
+			const metadata = {
+				root: searchPath,
+				path: options.path,
+				hidden: options.hidden,
+				follow: options.follow,
+				limit: options.limit,
+			}
 
 			/**
 			 * 兩道閘門與內建 glob 同序：
@@ -186,8 +192,8 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 			}
 			await authorize({ context, action: OPENCODE_GLOB_ACTION, resources, save: ["*"], metadata })
 
-			const collection = await collectSearchEntries(search(root, options), options.limit)
-			return buildSearchResult(ctx.location.directory, root, collection, options.format)
+			const collection = await collectSearchEntries(search(root, { ...options, pattern: searchable }), options.limit)
+			return buildSearchResult(ctx.location.directory, root, collection, options.format, ignored)
 		},
 	})
 

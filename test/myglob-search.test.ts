@@ -2,13 +2,14 @@
 import { describe, test } from "node:test"
 import {
 	EnumIgnoreReason,
-	assertPatternPrefixesSearchable,
 	assertSearchable,
 	assertSearchablePatterns,
 	buildSearchResult,
 	collectSearchEntries,
 	ignoreReasonOf,
 	normalizeSearchOptions,
+	patternIgnoreVerdict,
+	resolveSearchPatterns,
 } from "../lib/tool/myglob/search.js"
 import { EnumOutputFormat } from "../lib/output-format.js"
 import { DEFAULT_SEARCH_LIMIT } from "../lib/types/opencode-const.js"
@@ -93,65 +94,75 @@ describe("assertSearchable", () =>
 	})
 })
 
-describe("assertPatternPrefixesSearchable", () =>
+describe("patternIgnoreVerdict", () =>
 {
-	test("intercepts ignored static prefixes before searching", (t: test.TestContext) =>
+	test("resolves an excluded base directory from the pattern parent", (t: test.TestContext) =>
 	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", [".git/**/*.ts"], false, []),
-			/Search path is ignored: \.git/,
-		)
-	})
-
-	test("passes patterns without a static prefix", (t: test.TestContext) =>
-	{
-		t.assert.doesNotThrow(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["**/*.ts"], false, []),
-		)
-	})
-
-	test("intercepts an excluded base directory resolved from the pattern parent", (t: test.TestContext) =>
-	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["dist/**"], false, ["dist"]),
-			/Search path is ignored: dist \(the directory matches an exclude pattern\)/,
-		)
+		const verdict = patternIgnoreVerdict("/project", "/project", ".", "dist/**", false, ["dist"])
+		t.assert.strictEqual(verdict?.reason, EnumIgnoreReason.EXCLUDE)
+		t.assert.strictEqual(verdict?.label, "dist")
 	})
 
 	test("resolves compound pattern parents for extglob and braces", (t: test.TestContext) =>
 	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["path/!(x)/**"], false, ["path"]),
-			/Search path is ignored: path/,
+		t.assert.strictEqual(patternIgnoreVerdict("/project", "/project", ".", "path/!(x)/**", false, ["path"])?.label, "path")
+		t.assert.strictEqual(patternIgnoreVerdict("/project", "/project", ".", "path/{a,b}/*.ts", false, ["path"])?.label, "path")
+	})
+
+	test("flags a hidden entry named directly by a magic-less pattern", (t: test.TestContext) =>
+	{
+		const verdict = patternIgnoreVerdict("/project", "/project", ".", "foo/.bar", false, [])
+		t.assert.strictEqual(verdict?.reason, EnumIgnoreReason.HIDDEN)
+		t.assert.strictEqual(verdict?.label, "foo/.bar")
+	})
+
+	test("flags hidden directories inside magic path segments", (t: test.TestContext) =>
+	{
+		t.assert.strictEqual(patternIgnoreVerdict("/project", "/project", ".", "**/.cache/**", false, [])?.reason, EnumIgnoreReason.HIDDEN)
+	})
+
+	test("flags a magic-less pattern pointing at an excluded entry", (t: test.TestContext) =>
+	{
+		const verdict = patternIgnoreVerdict("/project", "/project", ".", "src/deep/file.ts", false, ["src/deep/file.ts"])
+		t.assert.strictEqual(verdict?.reason, EnumIgnoreReason.EXCLUDE)
+	})
+
+	test("reports no verdict for a clean pattern", (t: test.TestContext) =>
+	{
+		t.assert.strictEqual(patternIgnoreVerdict("/project", "/project", ".", "**/*.ts", false, []), undefined)
+	})
+})
+
+describe("resolveSearchPatterns", () =>
+{
+	test("keeps searchable patterns and collects ignored ones when both are present", (t: test.TestContext) =>
+	{
+		const { searchable, ignored } = resolveSearchPatterns(
+			"/project",
+			"/project",
+			".",
+			["**/*.ts", ".git/**", "foo/.bar"],
+			false,
+			[],
 		)
+		t.assert.deepStrictEqual(searchable, ["**/*.ts"])
+		t.assert.deepStrictEqual(ignored.map((verdict) => verdict.pattern), [".git/**", "foo/.bar"])
+		t.assert.snapshot({ searchable, ignored })
+	})
+
+	test("throws when every pattern falls in an ignored region", (t: test.TestContext) =>
+	{
 		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["path/{a,b}/*.ts"], false, ["path"]),
-			/Search path is ignored: path/,
+			() => resolveSearchPatterns("/project", "/project", ".", ["dist/**", ".git/**"], false, ["dist"]),
+			/Search path is ignored: dist/,
 		)
 	})
 
-	test("intercepts hidden entries named directly by a magic-less pattern", (t: test.TestContext) =>
+	test("returns all patterns as searchable when nothing is ignored", (t: test.TestContext) =>
 	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["foo/.bar"], false, []),
-			/Search path is ignored: foo\/\.bar \(the directory is hidden/,
-		)
-	})
-
-	test("intercepts hidden directories inside magic path segments", (t: test.TestContext) =>
-	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["**/.cache/**"], false, []),
-			/is hidden; pass hidden: true/,
-		)
-	})
-
-	test("intercepts a magic-less pattern pointing at an excluded entry", (t: test.TestContext) =>
-	{
-		t.assert.throws(
-			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["src/deep/file.ts"], false, ["src/deep/file.ts"]),
-			/Search path is ignored: src\/deep\/file\.ts/,
-		)
+		const { searchable, ignored } = resolveSearchPatterns("/project", "/project", ".", ["**/*.ts", "src/**"], false, [])
+		t.assert.deepStrictEqual(searchable, ["**/*.ts", "src/**"])
+		t.assert.deepStrictEqual(ignored, [])
 	})
 })
 
@@ -217,7 +228,7 @@ describe("buildSearchResult", () =>
 	test("maps absolute paths to location-relative posix paths with a report", (t: test.TestContext) =>
 	{
 		const collection = { found: ["/project/src/a.ts", "/project/src/b.ts"], truncated: false }
-		const result = buildSearchResult("/project", "/project/src", collection, EnumOutputFormat.REPORT)
+		const result = buildSearchResult("/project", "/project/src", collection, EnumOutputFormat.REPORT, [])
 		t.assert.deepStrictEqual(result.output, [{ path: "src/a.ts" }, { path: "src/b.ts" }])
 		t.assert.strictEqual(result.metadata.count, 2)
 		t.assert.strictEqual(result.metadata.truncated, false)
@@ -227,9 +238,19 @@ describe("buildSearchResult", () =>
 	test("marks truncation in metadata for a list", (t: test.TestContext) =>
 	{
 		const collection = { found: ["/project/src/a.ts"], truncated: true }
-		const result = buildSearchResult("/project", "/project/src", collection, EnumOutputFormat.LIST)
+		const result = buildSearchResult("/project", "/project/src", collection, EnumOutputFormat.LIST, [])
 		t.assert.strictEqual(result.metadata.truncated, true)
 		t.assert.ok(result.content.includes("a.ts"))
+		t.assert.snapshot(result.content)
+	})
+
+	test("appends an invalid-patterns notice when some patterns were ignored", (t: test.TestContext) =>
+	{
+		const collection = { found: ["/project/src/a.ts"], truncated: false }
+		const ignored = [{ pattern: "dist/**", reason: EnumIgnoreReason.EXCLUDE, label: "dist" }]
+		const result = buildSearchResult("/project", "/project/src", collection, EnumOutputFormat.REPORT, ignored)
+		t.assert.ok(result.content.includes("[Ignored patterns (invalid): dist/** (the directory matches an exclude pattern)]"))
+		t.assert.strictEqual(result.metadata.ignored.length, 1)
 		t.assert.snapshot(result.content)
 	})
 })

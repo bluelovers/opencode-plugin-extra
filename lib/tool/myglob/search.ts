@@ -92,36 +92,78 @@ export const assertSearchable = (
 	}
 }
 
+/** 樣式忽略判定 (Pattern Ignore Verdict)：樣式命中忽略規則時的原因與回報標籤 */
+export interface IPatternIgnoreVerdict
+{
+	/** 被判定的樣式 (Pattern) */
+	pattern: string
+	/** 命中的忽略原因 (Ignore Reason) */
+	reason: EnumIgnoreReason
+	/** 回報給呼叫端的標籤 (Label) */
+	label: string
+}
+
 /**
- * 斷言所有樣式的搜尋目標可被搜尋：
- * ① 樣式的非魔法父路徑 (Non-magic Parent)——遍歷基底，由 `glob-parent` 以完整 glob 語意
+ * 判定單一樣式是否落在忽略區域 (Ignored Region)：
+ * ① 非魔法父路徑 (Non-magic Parent)——遍歷基底，由 `glob-parent` 以完整 glob 語意
  * （跳脫、extglob、大括號）解析；`.` 與 `/` 代表基底即根目錄，已於呼叫端檢查過。
- * ② 樣式字串本身——段落級檢查，攔截「魔法段落中的隱藏目錄」與「無魔法樣式直接指向的入口」。
- * 兩者互補：父路徑涵蓋基底目錄的排除，樣式字串涵蓋入口與中段隱藏路徑，
- * 否則樣式直接指向被忽略的目標時，比對階段只會靜默回 0 筆。
+ * ② 樣式字串本身——段落級檢查，涵蓋「魔法段落中的隱藏目錄」與「無魔法樣式直接指向的入口」。
+ * 兩者互補：父路徑涵蓋基底目錄的排除，樣式字串涵蓋入口與中段隱藏路徑；
+ * 任一命中即回傳判定，全部通過時回傳 `undefined`。
  */
-export const assertPatternPrefixesSearchable = (
+export const patternIgnoreVerdict = (
+	location: string,
+	root: string,
+	searchPath: string,
+	pattern: string,
+	hidden: boolean,
+	excludes: readonly string[],
+): IPatternIgnoreVerdict | undefined =>
+{
+	const labelOf = (target: string): string =>
+		path.isAbsolute(target)
+			? target
+			: searchPath === "." ? target : `${searchPath}/${target}`
+	const parent = globParent(pattern)
+	if (parent !== "." && parent !== "/")
+	{
+		const reason = ignoreReasonOf(location, root, path.resolve(root, parent), hidden, excludes)
+		if (reason) return { pattern, reason, label: labelOf(parent) }
+	}
+	const reason = ignoreReasonOf(location, root, path.resolve(root, pattern), hidden, excludes)
+	if (reason) return { pattern, reason, label: labelOf(pattern) }
+	return undefined
+}
+
+/**
+ * 解析可搜尋樣式 (Searchable Patterns) 並收集被忽略樣式：
+ * 樣式同時含合法與被忽略路徑時，保留可搜尋樣式讓搜尋照常執行，
+ * 被忽略清單交由結果層標示其無效；全部被忽略時直接拋錯——
+ * 此時無任何可搜尋目標，回傳 0 筆將無法區分「無符合項目」與「全部被忽略」。
+ */
+export const resolveSearchPatterns = (
 	location: string,
 	root: string,
 	searchPath: string,
 	patterns: readonly string[],
 	hidden: boolean,
 	excludes: readonly string[],
-): void =>
+): { searchable: string[]; ignored: readonly IPatternIgnoreVerdict[] } =>
 {
-	const labelOf = (target: string): string =>
-		path.isAbsolute(target)
-			? target
-			: searchPath === "." ? target : `${searchPath}/${target}`
+	const searchable: string[] = []
+	const ignored: IPatternIgnoreVerdict[] = []
 	for (const pattern of patterns)
 	{
-		const parent = globParent(pattern)
-		if (parent !== "." && parent !== "/")
-		{
-			assertSearchable(location, root, path.resolve(root, parent), labelOf(parent), hidden, excludes)
-		}
-		assertSearchable(location, root, path.resolve(root, pattern), labelOf(pattern), hidden, excludes)
+		const verdict = patternIgnoreVerdict(location, root, searchPath, pattern, hidden, excludes)
+		if (verdict) ignored.push(verdict)
+		else searchable.push(pattern)
 	}
+	if (searchable.length === 0 && ignored.length > 0)
+	{
+		const first = ignored[0]
+		throw new Error(`Search path is ignored: ${first.label} (${IGNORE_REASON_DETAIL[first.reason]})`)
+	}
+	return { searchable, ignored }
 }
 
 /**
@@ -249,21 +291,30 @@ export interface ISearchToolResult
 {
 	output: { path: string }[]
 	content: string
-	metadata: { count: number; truncated: boolean }
+	metadata: { count: number; truncated: boolean; ignored: readonly IPatternIgnoreVerdict[] }
 }
 
 /**
  * 組裝搜尋結果：絕對路徑轉為 Location 相對 POSIX 形式作為結構化輸出，
- * 內容交由共用的搜尋格式化 (Search Format) 依 report / list 呈現。
+ * 內容交由共用的搜尋格式化 (Search Format) 依 report / list 呈現；
+ * 被忽略樣式 (Ignored Patterns) 不中斷搜尋，但須附於內容尾端標示其無效。
  */
 export const buildSearchResult = (
 	location: string,
 	root: string,
 	collection: ISearchCollection,
 	format: EnumOutputFormat,
+	ignored: readonly IPatternIgnoreVerdict[],
 ): ISearchToolResult =>
-({
-	output: collection.found.map((absolute) => ({ path: toPosixRelative(location, absolute) })),
-	content: formatSearchContent({ root, paths: collection.found, truncated: collection.truncated, format }),
-	metadata: { count: collection.found.length, truncated: collection.truncated },
-})
+{
+	const base = formatSearchContent({ root, paths: collection.found, truncated: collection.truncated, format })
+	/** 被忽略樣式以方括號句式附於尾端，與截斷提示同式，模型可據以修正輸入 */
+	const content = ignored.length > 0
+		? `${base}\n[Ignored patterns (invalid): ${ignored.map((verdict) => `${verdict.pattern} (${IGNORE_REASON_DETAIL[verdict.reason]})`).join(", ")}]`
+		: base
+	return {
+		output: collection.found.map((absolute) => ({ path: toPosixRelative(location, absolute) })),
+		content,
+		metadata: { count: collection.found.length, truncated: collection.truncated, ignored },
+	}
+}

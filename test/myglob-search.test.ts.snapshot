@@ -1,3 +1,7 @@
+exports[`buildSearchResult > appends an invalid-patterns notice when some patterns were ignored 1`] = `
+"/project/src\\n---\\na.ts\\n(total: 1 files)\\n[Ignored patterns (invalid): dist/** (the directory matches an exclude pattern)]"
+`;
+
 exports[`buildSearchResult > maps absolute paths to location-relative posix paths with a report 1`] = `
 "/project/src\\n---\\na.ts\\nb.ts\\n(total: 2 files)"
 `;
@@ -39,5 +43,25 @@ exports[`normalizeSearchOptions > applies built-in defaults for unspecified fiel
   "noShowFiles": false,
   "limit": 100,
   "format": "report"
+}
+`;
+
+exports[`resolveSearchPatterns > keeps searchable patterns and collects ignored ones when both are present 1`] = `
+{
+  "searchable": [
+    "**/*.ts"
+  ],
+  "ignored": [
+    {
+      "pattern": ".git/**",
+      "reason": "vcs",
+      "label": ".git"
+    },
+    {
+      "pattern": "foo/.bar",
+      "reason": "hidden",
+      "label": "foo/.bar"
+    }
+  ]
 }
 `;
