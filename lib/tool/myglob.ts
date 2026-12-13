@@ -12,7 +12,7 @@ import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION } from "../typ
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
 import {
 	type IOpenCodePluginContext,
-	typeOpenCodeToolDefinition,
+
 } from "../types/opencode.js"
 import {
 	IMyGlobInput,
@@ -37,6 +37,7 @@ import {
 import { isOutsideLocation } from '@/util/location';
 import { createPermissionAuthorizer } from '@/opencode/permission.js';
 import { IMyToolDefinition } from '@/types/types.js'
+import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
 
 /**
  * 以 `fast-glob` 的 `globStream` 搜尋 root 下符合樣式的絕對路徑 (Absolute Path)，

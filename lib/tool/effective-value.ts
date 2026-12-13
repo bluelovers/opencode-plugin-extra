@@ -21,10 +21,10 @@ import {
 } from "../effective-value/effective-value.js"
 import type { IConfigEntry, IConfigInfo, IPermissionLayers } from "../effective-value/effective-value.js"
 import {
-	typeOpenCodeToolDefinition,
 	type IOpenCodePluginContext,
 	type IOpenCodeToolDefinition,
 } from "../types/opencode.js"
+import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
 
 /** 設定檔名 (Config File Names)：與核心 discovery 同序，愈後者在同目錄內愈優先 */
 const CONFIG_FILE_NAMES = ["opencode.json", "opencode.jsonc"]

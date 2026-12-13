@@ -17,7 +17,7 @@ import {
 import { TOOL_NAME_MYREAD } from "../types/plugin-const.js"
 import {
 	type IOpenCodePluginContext,
-	typeOpenCodeToolDefinition,
+
 } from "../types/opencode.js"
 import {
 	IMyReadInput,
@@ -39,6 +39,7 @@ import type { IPermissionObservation } from '@/types/opencode-permission'
 import { isOutsideLocation } from '@/util/location'
 import { createPermissionAuthorizer } from '@/opencode/permission.js'
 import { IMyToolDefinition } from '@/types/types.js'
+import { typeOpenCodeToolDefinition } from '@/opencode/plugints';
 
 /**
  * 建立 `myread` 的工具定義 (Tool Definition) 與其權限評估觀察 (Permission Observation)：
