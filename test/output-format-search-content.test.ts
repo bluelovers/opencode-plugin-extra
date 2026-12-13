@@ -14,7 +14,7 @@ const TEST_FIXTURES =
 		emptyReport:
 			{
 				root: "/project",
-				paths: [],
+				paths: [] as string[],
 				truncated: false,
 				format: EnumOutputFormat.REPORT,
 			},
