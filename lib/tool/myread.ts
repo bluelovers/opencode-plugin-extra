@@ -28,16 +28,8 @@ import {
 import type { IPermissionObservation } from '@/types/opencode-permission'
 import { resolveIntegerOption } from '@/util/options'
 import { isOutsideLocation } from '@/util/location'
-import { createPermissionAuthorizer } from '@/tool/permission'
-
-/** `myread` 工具掛載物 (Tool Mount)：工具定義與其權限評估觀察共用同一份狀態 */
-export interface IMyReadTool
-{
-	/** `myread` 工具定義 (Tool Definition)；交由 `editor.add` 掛載 */
-	readonly definition: IOpenCodeToolDefinition
-	/** 逐次呼叫的權限評估觀察 (Permission Observation)，由 `evaluate` 鉤子寫入 */
-	readonly observations: Map<string, IPermissionObservation>
-}
+import { createPermissionAuthorizer } from '@/opencode/permission.js'
+import { IMyToolDefinition } from '@/types/types.js'
 
 /** 內建 `read` 的起始行號預設值 (Default Offset)：從第 1 行開始 */
 const DEFAULT_READ_OFFSET = 1
@@ -86,7 +78,7 @@ const formatDirectoryContent = (target: string, start: number, selected: readonl
  * 觀察記錄由外層的 `evaluate` 鉤子寫入，工具定義的拒絕說明讀取同一份記錄，
  * 回傳掛載物 (Tool Mount) 讓兩者共用狀態而不必跨模組宣告可變全域。
  */
-export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyReadTool =>
+export const createMyReadTool = (ctx: IOpenCodePluginContext): IMyToolDefinition =>
 {
 	/** 逐次呼叫的權限評估觀察 (Permission Observation)，用來指出 ask 是由哪次評估觸發 */
 	const observations = new Map<string, IPermissionObservation>()

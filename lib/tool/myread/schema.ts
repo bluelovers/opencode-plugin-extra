@@ -33,10 +33,9 @@ export interface IMyReadInput extends ISchemaToType<typeof MyReadInputSchema>
 
 }
 
-/** 標準化後的讀取選項 (Normalized Read Options)：`offset` / `limit` 已收斂為有效整數 */
-export interface INormalizeReadOptions
-{
-	readonly path: string;
-	readonly offset: number;
-	readonly limit: number;
-}
+/**
+ * 標準化後的讀取選項 (Normalized Read Options)：`offset` / `limit` 已收斂為有效整數。
+ * 欄位由 `IMyReadInput`（源自 `MyReadInputSchema`）衍生，
+ * schema 欄位變更時自動反映至此，不另行宣告。
+ */
+export type INormalizeReadOptions = Readonly<Required<IMyReadInput>>

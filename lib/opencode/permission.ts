@@ -19,7 +19,7 @@ import { createGlobMatcher } from "@/util/matcher"
  * 權限評估請求 (Permission Authorize Input)：
  * `context` 提供評估所需的 session / agent / tool 識別，其餘欄位對應 `permission.assert` 的同名輸入。
  */
-export interface IPermissionAuthorizeInput
+export interface IPermissionAuthorizeInput<Metadata extends Record<string, unknown> = Record<string, unknown>>
 {
 	/** 本次工具呼叫的執行脈絡 (Execute Context) */
 	readonly context: IOpenCodeToolContext
@@ -30,7 +30,7 @@ export interface IPermissionAuthorizeInput
 	/** 評估通過時一併儲存的規則 (Save) */
 	readonly save?: readonly string[]
 	/** 供評估記錄的呼叫中繼資料 (Metadata) */
-	readonly metadata?: Record<string, unknown>
+	readonly metadata?: Metadata
 }
 
 /**

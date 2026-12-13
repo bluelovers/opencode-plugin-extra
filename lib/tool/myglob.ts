@@ -28,7 +28,8 @@ import {
 import { filterStringItems, resolveDeep, resolveLimit } from '@/util/options';
 import { createGlobMatcher } from '@/util/matcher';
 import { isOutsideLocation } from '@/util/location';
-import { createPermissionAuthorizer } from '@/tool/permission';
+import { createPermissionAuthorizer } from '@/opencode/permission.js';
+import { IMyToolDefinition } from '@/types/types.js'
 
 /** 目錄忽略原因 (Ignore Reason)：指出搜尋目標被忽略規則 (Ignore Rule) 攔下的種類 */
 enum EnumIgnoreReason
@@ -39,15 +40,6 @@ enum EnumIgnoreReason
 	HIDDEN = "hidden",
 	/** 命中呼叫端提供的排除樣式 (Exclude Pattern) */
 	EXCLUDE = "exclude",
-}
-
-/** `myglob` 工具掛載物 (Tool Mount)：工具定義與其權限評估觀察共用同一份狀態 */
-export interface IMyGlobTool
-{
-	/** `myglob` 工具定義 (Tool Definition)；交由 `editor.add` 掛載 */
-	readonly definition: IOpenCodeToolDefinition
-	/** 逐次呼叫的權限評估觀察 (Permission Observation)，由 `evaluate` 鉤子寫入 */
-	readonly observations: Map<string, IPermissionObservation>
 }
 
 /** 恆被排除的版本控制 (VCS) 中繼資料樣式 (Ignore Pattern)：`.git` 目錄一律不搜尋 */
@@ -259,7 +251,7 @@ const normalizeSearchOptions = (input: IMyGlobInput): INormalizeSearchOptions =>
  * 觀察記錄由外層的 `evaluate` 鉤子寫入，工具定義的拒絕說明讀取同一份記錄，
  * 回傳掛載物 (Tool Mount) 讓兩者共用狀態而不必跨模組宣告可變全域。
  */
-export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
+export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition =>
 {
 	/** 逐次呼叫的權限評估觀察 (Permission Observation)，用來指出 ask 是由哪次評估觸發 */
 	const observations = new Map<string, IPermissionObservation>()
