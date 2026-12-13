@@ -3,14 +3,40 @@
 Object.defineProperty(exports, '__esModule', { value: true });
 
 var plugin = require('@opencode/plugin');
-var tool = require('@opencode/schema/tool');
 var fastGlob = require('fast-glob');
 var promises = require('node:fs/promises');
+var path$1 = require('upath2');
 var path = require('node:path');
-var picomatch = require('picomatch');
 var effect = require('effect');
+var globParent = require('glob-parent');
+var picomatch = require('picomatch');
+var tool = require('@opencode/schema/tool');
 var jsoncHandler = require('jsonc-handler');
 var os = require('node:os');
+
+const OPENCODE_EXTERNAL_DIRECTORY_ACTION = "external_directory";
+const DEFAULT_SEARCH_LIMIT = 100;
+const DEFAULT_READ_LIMIT = 2000;
+const MAX_READ_BYTES = 50 * 1024;
+const TAIL_LINES = 100;
+const EXCERPT_CHARS = 2000;
+let EnumOpenCodeToolName = /*#__PURE__*/function (EnumOpenCodeToolName) {
+  EnumOpenCodeToolName["Glob"] = "glob";
+  EnumOpenCodeToolName["Read"] = "read";
+  return EnumOpenCodeToolName;
+}({});
+
+const PLUGIN_ID = "opc-arise";
+let EnumMyToolName = /*#__PURE__*/function (EnumMyToolName) {
+  EnumMyToolName["MyGlob"] = "myglob";
+  EnumMyToolName["MyRead"] = "myread";
+  return EnumMyToolName;
+}({});
+const MY_TOOL_TO_BUILTIN = {
+  [EnumMyToolName.MyGlob]: EnumOpenCodeToolName.Glob,
+  [EnumMyToolName.MyRead]: EnumOpenCodeToolName.Read
+};
+const PLUGIN_NAMESPACE = "arise";
 
 const PATH_ACTIONS = /*#__PURE__*/new Set(["external_directory", "read", "edit"]);
 const EFFECT_RANK = {
@@ -256,47 +282,6 @@ const formatSearchContent = input => {
   return lines.join("\n");
 };
 
-const OPENCODE_GLOB_ACTION = "glob";
-const OPENCODE_EXTERNAL_DIRECTORY_ACTION = "external_directory";
-const DEFAULT_SEARCH_LIMIT = 100;
-
-const PLUGIN_ID = "opc-arise";
-const TOOL_NAME_MYGLOB = "myglob";
-const PLUGIN_NAMESPACE = "arise";
-
-/**
- * @opencode/plugin/dist/promise/index.d.ts
- */
-
-/**
- * @opencode/plugin/dist/promise/index.d.ts
- */
-
-/**
- * @opencode/plugin/dist/promise/plugin.d.ts
- */
-
-/**
- * @opencode/plugin/dist/promise/tool.d.ts
- */
-
-/**
- * @opencode/plugin/dist/promise/tool.d.ts
- *
- * 工具定義 (Tool Definition)：`editor.add` 所接受的結構，
- * 供工具實作以具名型別宣告後回傳，保留 `execute` 參數的脈絡型別推斷。
- */
-
-function typeOpenCodeToolDefinition(tool) {
-  return tool;
-}
-/**
- * @opencode/schema/dist/tool.d.ts
- *
- * 相較 `Tool.Error` 只收緊一處：`error` 由可省略改為必備，
- * 使拒絕路徑能直接取用內嵌詳情而不必再判斷欄位是否存在。
- */
-
 const MyGlobInputSchema = /*#__PURE__*/effect.Schema.Struct({
   pattern: /*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
     description: "Glob pattern to match files against"
@@ -337,8 +322,6 @@ const MyGlobOutputSchema = /*#__PURE__*/effect.Schema.Array(/*#__PURE__*/effect.
   path: effect.Schema.String
 }));
 
-const isToolError = value => asRecordEnsure(value)["_tag"] === "Tool.Error";
-
 const resolveIntegerOption = (value, isValid) => typeof value === "number" && Number.isFinite(value) && isValid(value) ? Math.floor(value) : undefined;
 const resolveLimit = value => {
   var _resolveIntegerOption;
@@ -347,69 +330,19 @@ const resolveLimit = value => {
 const filterStringItems = value => value.filter(item => typeof item === "string");
 const resolveDeep = value => resolveIntegerOption(value, deep => deep >= 0);
 
-var EnumIgnoreReason = /*#__PURE__*/function (EnumIgnoreReason) {
-  EnumIgnoreReason["VCS"] = "vcs";
-  EnumIgnoreReason["HIDDEN"] = "hidden";
-  EnumIgnoreReason["EXCLUDE"] = "exclude";
-  return EnumIgnoreReason;
-}(EnumIgnoreReason || {});
 const createGlobMatcher = resource => picomatch(resource, {
   dot: true,
   nonegate: true
 });
-const ruleMatches = (rule, action, resources) => {
-  if (rule.action !== action && rule.action !== "*") return false;
-  const matcher = createGlobMatcher(rule.resource);
-  return resources.some(resource => matcher(resource));
-};
+
+let EnumIgnoreReason = /*#__PURE__*/function (EnumIgnoreReason) {
+  EnumIgnoreReason["VCS"] = "vcs";
+  EnumIgnoreReason["HIDDEN"] = "hidden";
+  EnumIgnoreReason["EXCLUDE"] = "exclude";
+  return EnumIgnoreReason;
+}({});
 const IGNORE_PATTERN_VCS = "**/.git/**";
 const IGNORE_PATTERN_HIDDEN = "**/.*";
-async function* search(root, options) {
-  const {
-    pattern,
-    exclude,
-    hidden,
-    follow,
-    deep
-  } = options;
-  try {
-    let opts = {
-      cwd: root,
-      absolute: true,
-      dot: hidden,
-      followSymbolicLinks: follow,
-      suppressErrors: true,
-      objectMode: true,
-      ignore: [IGNORE_PATTERN_VCS, ...(hidden ? [] : [IGNORE_PATTERN_HIDDEN]), ...exclude],
-      unique: true,
-      markDirectories: true
-    };
-    if (typeof deep === 'number') {
-      opts.deep = deep;
-    }
-    if (options.noShowFiles && options.showDirectories) {
-      opts.onlyDirectories = true;
-    } else if (!options.noShowFiles && !options.showDirectories) {
-      opts.onlyFiles = true;
-    }
-    const stream = fastGlob.globStream(pattern, opts);
-    for await (const entry of stream) yield entry;
-  } catch (error) {
-    throw new Error(`Invalid glob in pattern ${pattern.join(", ")}: ${String(error)}`);
-  }
-}
-const isOutsideLocation = (root, location) => {
-  const relative = path.relative(location, root);
-  return relative !== "" && (relative.startsWith("..") || path.isAbsolute(relative));
-};
-const literalDirectoryPrefix = pattern => {
-  const literal = [];
-  for (const segment of pattern.split(/[/\\]/)) {
-    if (!segment || /[*?[\]{}()!+@]/.test(segment)) break;
-    literal.push(segment);
-  }
-  return literal.join("/");
-};
 const IGNORE_REASON_DETAIL = {
   [EnumIgnoreReason.VCS]: "the .git directory is always excluded",
   [EnumIgnoreReason.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
@@ -430,6 +363,53 @@ const ignoreReasonOf = (location, root, target, hidden, excludes) => {
     if (excluded) return EnumIgnoreReason.EXCLUDE;
   }
   return undefined;
+};
+const assertSearchable = (location, root, target, label, hidden, excludes) => {
+  const reason = ignoreReasonOf(location, root, target, hidden, excludes);
+  if (reason) {
+    throw new Error(`Search path is ignored: ${label} (${IGNORE_REASON_DETAIL[reason]})`);
+  }
+};
+const patternIgnoreVerdict = (location, root, searchPath, pattern, hidden, excludes) => {
+  const labelOf = target => path$1.isAbsolute(target) ? target : searchPath === "." ? target : `${searchPath}/${target}`;
+  const parent = globParent(pattern);
+  if (parent !== "." && parent !== "/") {
+    const reason = ignoreReasonOf(location, root, path$1.resolve(root, parent), hidden, excludes);
+    if (reason) return {
+      pattern,
+      reason,
+      label: labelOf(parent)
+    };
+  }
+  const reason = ignoreReasonOf(location, root, path$1.resolve(root, pattern), hidden, excludes);
+  if (reason) return {
+    pattern,
+    reason,
+    label: labelOf(pattern)
+  };
+  return undefined;
+};
+const resolveSearchPatterns = (location, root, searchPath, patterns, hidden, excludes) => {
+  const searchable = [];
+  const ignored = [];
+  for (const pattern of patterns) {
+    const verdict = patternIgnoreVerdict(location, root, searchPath, pattern, hidden, excludes);
+    if (verdict) ignored.push(verdict);else searchable.push(pattern);
+  }
+  if (searchable.length === 0 && ignored.length > 0) {
+    const first = ignored[0];
+    throw new Error(`Search path is ignored: ${first.label} (${IGNORE_REASON_DETAIL[first.reason]})`);
+  }
+  return {
+    searchable,
+    ignored
+  };
+};
+const assertSearchablePatterns = patterns => {
+  if (patterns.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
+  if (patterns.length > 1 && patterns.some(pattern => path$1.isAbsolute(pattern))) {
+    throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
+  }
 };
 const parseJsonPatternList = value => {
   if (!value.startsWith("[") && !value.startsWith('"')) return undefined;
@@ -471,8 +451,58 @@ const normalizeSearchOptions = input => {
     format: resolveFormat(input.format)
   };
 };
-const createMyGlobTool = ctx => {
-  const observations = new Map();
+const collectSearchEntries = async (entries, limit) => {
+  const found = [];
+  let truncated = false;
+  for await (const entry of entries) {
+    if (found.length >= limit) {
+      truncated = true;
+      break;
+    }
+    found.push(entry.path);
+  }
+  return {
+    found: found.sort(),
+    truncated
+  };
+};
+const SearchToolResultOutputSchema = /*#__PURE__*/effect.Schema.Array(/*#__PURE__*/effect.Schema.Struct({
+  path: effect.Schema.String
+}));
+const buildSearchResult = (location, root, collection, format, ignored) => {
+  const base = formatSearchContent({
+    root,
+    paths: collection.found,
+    truncated: collection.truncated,
+    format
+  });
+  const content = ignored.length > 0 ? `${base}\n[Ignored patterns (invalid): ${ignored.map(verdict => `${verdict.pattern} (${IGNORE_REASON_DETAIL[verdict.reason]})`).join(", ")}]` : base;
+  return {
+    output: collection.found.map(absolute => ({
+      path: toPosixRelative(location, absolute)
+    })),
+    content,
+    metadata: {
+      count: collection.found.length,
+      truncated: collection.truncated,
+      ignored
+    }
+  };
+};
+
+const isOutsideLocation = (target, location) => {
+  const relative = path$1.relative(location, target);
+  return relative !== "" && (relative.startsWith("..") || path$1.isAbsolute(relative));
+};
+
+const isToolError = value => asRecordEnsure(value)["_tag"] === "Tool.Error";
+
+const ruleMatches = (rule, action, resources) => {
+  if (rule.action !== action && rule.action !== "*") return false;
+  const matcher = createGlobMatcher(rule.resource);
+  return resources.some(resource => matcher(resource));
+};
+const createPermissionAuthorizer = (ctx, observations) => {
   const explainRejection = async (error, observation, action, resources, context) => {
     var _layers$agent, _layers$session, _evidence$reason;
     const evidence = readEvidence(error);
@@ -508,24 +538,124 @@ const createMyGlobTool = ctx => {
       }
     });
   };
-  const definition = typeOpenCodeToolDefinition({
-    name: TOOL_NAME_MYGLOB,
+  return async input => {
+    const {
+      context,
+      action,
+      resources,
+      save,
+      metadata
+    } = input;
+    const callID = String(context.id);
+    observations.delete(callID);
+    try {
+      await ctx.permission.assert({
+        sessionID: context.sessionID,
+        agent: context.agent,
+        source: {
+          type: "tool",
+          messageID: context.messageID,
+          id: context.id
+        },
+        action,
+        resources: [...resources],
+        ...(save ? {
+          save: [...save]
+        } : {}),
+        metadata
+      });
+    } catch (error) {
+      if (!isToolError(error)) throw error;
+      throw await explainRejection(error, observations.get(callID), action, resources, context);
+    }
+  };
+};
+
+function overrideOpenCodeToolDefinition(definition, override) {
+  if (typeof override === 'function') {
+    return override(definition);
+  }
+  return {
+    ...definition,
+    ...override
+  };
+}
+function shouldReplaceBuiltInTool(replace, toolName) {
+  return replace === true || typeof replace === 'object' && replace[toolName] === true;
+}
+function typeOpenCodeToolDefinition(tool) {
+  return tool;
+}
+function typeOpenCodeToolDefinitionWithCodemode(tool) {
+  return tool;
+}
+function _disableCodemode(definition) {
+  definition.options.codemode = false;
+  return definition;
+}
+
+async function* search(root, options) {
+  const {
+    pattern,
+    exclude,
+    hidden,
+    follow,
+    deep
+  } = options;
+  try {
+    let opts = {
+      cwd: root,
+      absolute: true,
+      dot: hidden,
+      followSymbolicLinks: follow,
+      suppressErrors: true,
+      objectMode: true,
+      ignore: [IGNORE_PATTERN_VCS, ...(hidden ? [] : [IGNORE_PATTERN_HIDDEN]), ...exclude],
+      unique: true,
+      markDirectories: true
+    };
+    if (typeof deep === 'number') {
+      opts.deep = deep;
+    }
+    if (options.noShowFiles && options.showDirectories) {
+      opts.onlyDirectories = true;
+    } else if (!options.noShowFiles && !options.showDirectories) {
+      opts.onlyFiles = true;
+    }
+    const stream = fastGlob.globStream(pattern, opts);
+    for await (const entry of stream) yield entry;
+  } catch (error) {
+    throw new Error(`Invalid glob in pattern ${pattern.join(", ")}: ${String(error)}`);
+  }
+}
+const createMyGlobTool = ctx => {
+  const observations = new Map();
+  const authorize = createPermissionAuthorizer(ctx, observations);
+  const definition = typeOpenCodeToolDefinitionWithCodemode({
+    name: EnumMyToolName.MyGlob,
     description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
     options: {
-      permission: OPENCODE_GLOB_ACTION,
-      codemode: false
+      permission: EnumOpenCodeToolName.Glob,
+      codemode: {
+        output: SearchToolResultOutputSchema
+      }
     },
     input: MyGlobInputSchema,
     output: MyGlobOutputSchema,
     execute: async (raw, context) => {
       const options = normalizeSearchOptions(raw);
       const searchPath = options.path;
-      if (options.pattern.length === 0) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
-      if (options.pattern.length > 1 && options.pattern.some(pattern => path.isAbsolute(pattern))) {
-        throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
-      }
-      const resources = [...options.pattern, searchPath];
-      const callID = String(context.id);
+      assertSearchablePatterns(options.pattern);
+      const root = path$1.resolve(ctx.location.directory, searchPath);
+      const stats = await promises.stat(root).catch(() => null);
+      if (!stats) throw new Error(`Search path does not exist: ${searchPath}`);
+      if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`);
+      assertSearchable(ctx.location.directory, root, root, searchPath, options.hidden, options.exclude);
+      const {
+        searchable,
+        ignored
+      } = resolveSearchPatterns(ctx.location.directory, root, searchPath, options.pattern, options.hidden, options.exclude);
+      const resources = [...searchable, searchPath];
       const metadata = {
         root: searchPath,
         path: options.path,
@@ -533,73 +663,227 @@ const createMyGlobTool = ctx => {
         follow: options.follow,
         limit: options.limit
       };
-      const authorize = async (action, actionResources, save) => {
-        observations.delete(callID);
-        try {
-          await ctx.permission.assert({
-            sessionID: context.sessionID,
-            agent: context.agent,
-            source: {
-              type: "tool",
-              messageID: context.messageID,
-              id: context.id
-            },
-            action,
-            resources: [...actionResources],
-            ...(save ? {
-              save: [...save]
-            } : {}),
-            metadata
-          });
-        } catch (error) {
-          if (!isToolError(error)) throw error;
-          throw await explainRejection(error, observations.get(callID), action, actionResources, context);
-        }
-      };
-      const root = path.resolve(ctx.location.directory, searchPath);
-      const stats = await promises.stat(root).catch(() => undefined);
-      if (!stats) throw new Error(`Search path does not exist: ${searchPath}`);
-      if (!stats.isDirectory()) throw new Error(`Search path is not a directory: ${searchPath}`);
-      const assertSearchable = (target, label) => {
-        const reason = ignoreReasonOf(ctx.location.directory, root, target, options.hidden, options.exclude);
-        if (reason) {
-          throw new Error(`Search path is ignored: ${label} (${IGNORE_REASON_DETAIL[reason]})`);
-        }
-      };
-      assertSearchable(root, searchPath);
-      for (const pattern of options.pattern) {
-        const prefix = literalDirectoryPrefix(pattern);
-        if (!prefix) continue;
-        const label = path.isAbsolute(prefix) ? prefix : searchPath === "." ? prefix : `${searchPath}/${prefix}`;
-        assertSearchable(path.resolve(root, prefix), label);
-      }
       if (isOutsideLocation(root, ctx.location.directory)) {
-        await authorize(OPENCODE_EXTERNAL_DIRECTORY_ACTION, [root.split(path.sep).join("/")]);
+        await authorize({
+          context,
+          action: OPENCODE_EXTERNAL_DIRECTORY_ACTION,
+          resources: [root.split(path$1.sep).join("/")],
+          metadata
+        });
       }
-      await authorize(OPENCODE_GLOB_ACTION, resources, ["*"]);
-      const found = [];
-      let truncated = false;
-      for await (const absolute of search(root, options)) {
-        if (found.length >= options.limit) {
-          truncated = true;
-          break;
-        }
-        found.push(absolute.path);
+      await authorize({
+        context,
+        action: EnumOpenCodeToolName.Glob,
+        resources,
+        save: ["*"],
+        metadata
+      });
+      const collection = await collectSearchEntries(search(root, {
+        ...options,
+        pattern: searchable
+      }), options.limit);
+      return buildSearchResult(ctx.location.directory, root, collection, options.format, ignored);
+    }
+  });
+  return {
+    definition,
+    observations
+  };
+};
+
+const MyReadInputSchema = /*#__PURE__*/effect.Schema.Struct({
+  path: /*#__PURE__*/effect.Schema.String.annotate({
+    description: "File or directory path to read."
+  }),
+  offset: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Number.annotate({
+    description: "Line number to start reading from (default: 1)."
+  })),
+  limit: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Number.annotate({
+    description: `Maximum number of lines to read (defaults to and capped at ${DEFAULT_READ_LIMIT}).`
+  }))
+});
+const MyReadOutputSchema = /*#__PURE__*/effect.Schema.Array(/*#__PURE__*/effect.Schema.Struct({
+  line: effect.Schema.Number,
+  content: effect.Schema.String
+}));
+
+const DEFAULT_READ_OFFSET = 1;
+const normalizeReadOptions = input => {
+  var _resolveIntegerOption, _resolveIntegerOption2;
+  return {
+    path: input.path,
+    offset: (_resolveIntegerOption = resolveIntegerOption(input.offset, offset => offset >= 1 || offset < 0)) !== null && _resolveIntegerOption !== void 0 ? _resolveIntegerOption : DEFAULT_READ_OFFSET,
+    limit: (_resolveIntegerOption2 = resolveIntegerOption(input.limit, limit => limit >= 1)) !== null && _resolveIntegerOption2 !== void 0 ? _resolveIntegerOption2 : DEFAULT_READ_LIMIT
+  };
+};
+const sliceLines = (lines, start, limit) => lines.slice(start - 1, start - 1 + limit);
+const toTextLines = text => {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+};
+const resolveTextPage = (lines, offset, limit, target) => {
+  const total = lines.length;
+  const pastEnd = offset > total;
+  const start = offset < 0 || pastEnd ? Math.max(DEFAULT_READ_OFFSET, total + 1 - Math.min(limit, TAIL_LINES)) : offset;
+  const selected = [];
+  let size = 0;
+  let next;
+  let oversized = false;
+  for (let index = start - 1; index < total; index++) {
+    const line = lines[index];
+    if (selected.length >= limit) {
+      next = index + 1;
+      break;
+    }
+    const lineBytes = Buffer.byteLength(line, "utf8");
+    const cost = lineBytes + 1;
+    if (selected.length > 0 && size + cost > MAX_READ_BYTES) {
+      next = index + 1;
+      break;
+    }
+    if (line.includes("\u0000")) throw new Error(`File is binary: ${target}`);
+    if (selected.length === 0 && lineBytes > MAX_READ_BYTES) {
+      selected.push(line.slice(0, EXCERPT_CHARS));
+      oversized = true;
+      next = index + 2;
+      break;
+    }
+    selected.push(line);
+    size += cost;
+  }
+  return {
+    start,
+    pastEndLines: pastEnd ? total : undefined,
+    selected,
+    next,
+    oversized
+  };
+};
+const resolveDirectoryPage = (names, offset, limit) => {
+  const start = Math.max(DEFAULT_READ_OFFSET, offset);
+  const selected = sliceLines(names, start, limit);
+  const next = start - 1 + limit < names.length ? start + selected.length : undefined;
+  return {
+    start,
+    selected,
+    next
+  };
+};
+const listDirectoryNames = entries => {
+  const sorted = [...entries].sort((a, b) => a.isDirectory() === b.isDirectory() ? a.name.localeCompare(b.name) : a.isDirectory() ? -1 : 1);
+  return sorted.map(entry => entry.isDirectory() ? `${entry.name}${path.sep}` : entry.name);
+};
+const formatFileContent = (target, start, selected, notice) => {
+  const end = selected.length > 0 ? start + selected.length - 1 : start - 1;
+  const header = `Read file ${target}, lines ${start}-${end}`;
+  const segments = [header];
+  if (notice.pastEndLines !== undefined) {
+    segments.push(`(offset is past the end; the file has ${notice.pastEndLines} lines)`);
+  }
+  segments.push(...selected.map((content, index) => `${start + index}: ${content}`));
+  if (notice.next !== undefined) {
+    segments.push(`[Output truncated. Continue reading with offset: ${notice.next}]`);
+  }
+  return segments.join("\n");
+};
+const formatDirectoryContent = (target, start, selected, next) => {
+  const end = selected.length > 0 ? start + selected.length - 1 : start - 1;
+  const segments = [`Read directory ${target}, entries ${start}-${end}`, ...selected];
+  if (next !== undefined) {
+    segments.push(`[Output truncated. Continue reading with offset: ${next}]`);
+  }
+  return segments.join("\n");
+};
+
+const createMyReadTool = ctx => {
+  const observations = new Map();
+  const authorize = createPermissionAuthorizer(ctx, observations);
+  const definition = typeOpenCodeToolDefinitionWithCodemode({
+    name: EnumMyToolName.MyRead,
+    description: 'Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.',
+    options: {
+      permission: EnumOpenCodeToolName.Read,
+      codemode: {
+        output: MyReadOutputSchema
       }
-      const sorted = found.sort();
+    },
+    input: MyReadInputSchema,
+    output: MyReadOutputSchema,
+    execute: async (raw, context) => {
+      const input = raw;
+      if (input.limit === 0) throw new Error("limit must be greater than 0");
+      const options = normalizeReadOptions(input);
+      const target = options.path;
+      const metadata = {
+        path: target,
+        offset: options.offset,
+        limit: options.limit
+      };
+      const absolute = path$1.resolve(ctx.location.directory, target);
+      const stats = await promises.stat(absolute).catch(() => null);
+      if (!stats) throw new Error(`File does not exist: ${target}`);
+      if (isOutsideLocation(absolute, ctx.location.directory)) {
+        await authorize({
+          context,
+          action: OPENCODE_EXTERNAL_DIRECTORY_ACTION,
+          resources: [absolute.split(path$1.sep).join("/")],
+          metadata
+        });
+      }
+      await authorize({
+        context,
+        action: EnumOpenCodeToolName.Read,
+        resources: [target],
+        metadata
+      });
+      if (stats.isDirectory()) {
+        const entries = await promises.readdir(absolute, {
+          withFileTypes: true
+        });
+        const names = listDirectoryNames(entries);
+        const {
+          start,
+          selected,
+          next
+        } = resolveDirectoryPage(names, options.offset, options.limit);
+        return {
+          output: selected.map((content, index) => ({
+            line: start + index,
+            content
+          })),
+          content: formatDirectoryContent(target, start, selected, next),
+          metadata: {
+            count: selected.length,
+            offset: start,
+            next,
+            truncated: next !== undefined,
+            oversized: false
+          }
+        };
+      }
+      const {
+        start,
+        pastEndLines,
+        selected,
+        next,
+        oversized
+      } = resolveTextPage(toTextLines(await promises.readFile(absolute, "utf8")), options.offset, options.limit, target);
       return {
-        output: sorted.map(absolute => ({
-          path: toPosixRelative(ctx.location.directory, absolute)
+        output: selected.map((content, index) => ({
+          line: start + index,
+          content
         })),
-        content: formatSearchContent({
-          root,
-          paths: sorted,
-          truncated,
-          format: options.format
+        content: formatFileContent(target, start, selected, {
+          pastEndLines,
+          next
         }),
         metadata: {
-          count: sorted.length,
-          truncated
+          count: selected.length,
+          offset: start,
+          next,
+          truncated: next !== undefined || oversized,
+          oversized
         }
       };
     }
@@ -702,7 +986,9 @@ const createEffectiveValueTool = ctx => typeOpenCodeToolDefinition({
   name: "effective_value",
   description: "Report effective configuration values: top-level keys (last defined document wins), " + "policy evaluation order (earliest loaded first), and the permission verdict for an action. " + "Reads only the project and global opencode.json(c) documents.",
   options: {
-    codemode: true
+    codemode: {
+      output: EffectiveValueOutputSchema
+    }
   },
   input: EffectiveValueInputSchema,
   output: EffectiveValueOutputSchema,
@@ -749,7 +1035,9 @@ const createEffectiveValueTool = ctx => typeOpenCodeToolDefinition({
     });
     const lines = [];
     lines.push(`Effective configuration from ${collection.entries.length} document(s).`);
-    if (collection.sources.length === 0) lines.push("  (no opencode.json(c) found in the project or global config directory)");
+    if (collection.sources.length === 0) {
+      lines.push("  (no opencode.json(c) found in the project or global config directory)");
+    }
     for (const source of collection.sources) lines.push(`  - ${source}`);
     lines.push("");
     lines.push("top-level keys (last defined document wins):");
@@ -795,17 +1083,6 @@ const createEffectiveValueTool = ctx => typeOpenCodeToolDefinition({
   }
 });
 
-function overrideOpenCodeToolDefinition(definition, override) {
-  if (typeof override === 'function') {
-    return override(definition);
-  }
-  return {
-    ...definition,
-    ...override
-  };
-}
-
-const BUILTIN_TOOL_NAME_GLOB = 'glob';
 var index = /*#__PURE__*/plugin.Plugin.define({
   id: PLUGIN_ID,
   async setup(ctx) {
@@ -818,27 +1095,35 @@ var index = /*#__PURE__*/plugin.Plugin.define({
       definition,
       observations
     } = createMyGlobTool(ctx);
+    const {
+      definition: readDefinition,
+      observations: readObservations
+    } = createMyReadTool(ctx);
     const evaluate = await ctx.permission.hook('evaluate', event => {
-      if (event.action !== OPENCODE_GLOB_ACTION && event.action !== OPENCODE_EXTERNAL_DIRECTORY_ACTION) return;
       if (!event.source || event.source.type !== 'tool') return;
-      observations.set(String(event.source.id), {
-        effect: event.effect
-      });
+      const callID = String(event.source.id);
+      if (event.action === EnumOpenCodeToolName.Glob || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
+        observations.set(callID, {
+          effect: event.effect
+        });
+      }
+      if (event.action === EnumOpenCodeToolName.Read || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
+        readObservations.set(callID, {
+          effect: event.effect
+        });
+      }
     });
-    const replaceOption = pluginOptions.replaceBuiltInTool;
-    const replaceBuiltInGlob = replaceOption === true || typeof replaceOption === 'object' && replaceOption[BUILTIN_TOOL_NAME_GLOB] === true;
     const tool = await ctx.tool.transform(editor => {
       editor.namespace({
         name: PLUGIN_NAMESPACE,
         description: 'Arise namespace'
       });
-      editor.add(definition);
-      if (replaceBuiltInGlob) {
+      editor.add(_disableCodemode(definition));
+      editor.add(_disableCodemode(readDefinition));
+      if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, EnumOpenCodeToolName.Glob)) {
         editor.add(overrideOpenCodeToolDefinition(definition, definition => {
-          if (replaceBuiltInGlob) {
-            definition.name = BUILTIN_TOOL_NAME_GLOB;
-          }
-          return definition;
+          definition.name = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob];
+          return _disableCodemode(definition);
         }));
       }
       editor.add(createEffectiveValueTool(ctx));

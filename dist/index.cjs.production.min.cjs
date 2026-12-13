@@ -4,9 +4,20 @@ Object.defineProperty(exports, "__esModule", {
   value: !0
 });
 
-var e = require("@opencode/plugin"), t = require("@opencode/schema/tool"), o = require("fast-glob"), r = require("node:fs/promises"), n = require("node:path"), s = require("picomatch"), i = require("effect"), a = require("jsonc-handler"), c = require("node:os");
+var e = require("@opencode/plugin"), t = require("fast-glob"), n = require("node:fs/promises"), o = require("upath2"), r = require("node:path"), i = require("effect"), s = require("glob-parent"), a = require("picomatch"), c = require("@opencode/schema/tool"), l = require("jsonc-handler"), u = require("node:os");
 
-const l = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), u = {
+const d = "external_directory";
+
+let f = /*#__PURE__*/ function(e) {
+  return e.Glob = "glob", e.Read = "read", e;
+}({}), h = /*#__PURE__*/ function(e) {
+  return e.MyGlob = "myglob", e.MyRead = "myread", e;
+}({});
+
+const p = {
+  [h.MyGlob]: f.Glob,
+  [h.MyRead]: f.Read
+}, m = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), g = {
   allow: 0,
   ask: 1,
   deny: 2
@@ -19,110 +30,110 @@ function asRecordEnsure(e) {
 function normalizePermissionRules(e) {
   if (!Array.isArray(e)) return [];
   const t = [];
-  for (const o of e) {
-    if ("object" != typeof o || null === o) continue;
-    const e = asRecordEnsure(o), r = e.action, n = e.resource, s = e.effect;
-    "string" == typeof r && ("allow" !== s && "ask" !== s && "deny" !== s || t.push({
-      action: r,
-      resource: "string" == typeof n ? n : "*",
-      effect: s
+  for (const n of e) {
+    if ("object" != typeof n || null === n) continue;
+    const e = asRecordEnsure(n), o = e.action, r = e.resource, i = e.effect;
+    "string" == typeof o && ("allow" !== i && "ask" !== i && "deny" !== i || t.push({
+      action: o,
+      resource: "string" == typeof r ? r : "*",
+      effect: i
     }));
   }
   return t;
 }
 
-async function readPermissionLayers(e, t, o) {
-  let r, n;
+async function readPermissionLayers(e, t, n) {
+  let o, r;
   try {
-    r = function agentPermissionRules(e, t) {
-      const o = Array.isArray(e) ? e : asRecordEnsure(e).agents;
-      if (!Array.isArray(o)) return;
-      const r = o.find(e => asRecordEnsure(e).id === t);
-      return r ? normalizePermissionRules(asRecordEnsure(r).permissions) : void 0;
+    o = function agentPermissionRules(e, t) {
+      const n = Array.isArray(e) ? e : asRecordEnsure(e).agents;
+      if (!Array.isArray(n)) return;
+      const o = n.find(e => asRecordEnsure(e).id === t);
+      return o ? normalizePermissionRules(asRecordEnsure(o).permissions) : void 0;
     }(await e(), t);
   } catch {}
   try {
-    n = function sessionPermissionRules(e) {
+    r = function sessionPermissionRules(e) {
       return normalizePermissionRules(asRecordEnsure(e).permissions);
-    }(await o());
+    }(await n());
   } catch {}
   return {
-    ...r ? {
-      agent: r
+    ...o ? {
+      agent: o
     } : {},
-    ...n ? {
-      session: n
+    ...r ? {
+      session: r
     } : {}
   };
 }
 
 function effectiveTopLevelKey(e, t) {
-  for (let o = e.length - 1; o >= 0; o--) {
-    const r = e[o];
-    if ("document" === r.type && void 0 !== r.info[t]) return r.info[t];
+  for (let n = e.length - 1; n >= 0; n--) {
+    const o = e[n];
+    if ("document" === o.type && void 0 !== o.info[t]) return o.info[t];
   }
 }
 
-function wildcardMatch(e, t, o) {
-  const r = o ? e.toLowerCase() : e, n = o ? t.toLowerCase() : t;
-  let s = 0, i = 0, a = -1, c = 0;
-  for (;i < n.length; ) if (s < r.length && r.charAt(s) === n.charAt(i)) s += 1, i += 1; else if (s < r.length && "*" === r.charAt(s)) a = s, 
-  c = i, s += 1; else {
+function wildcardMatch(e, t, n) {
+  const o = n ? e.toLowerCase() : e, r = n ? t.toLowerCase() : t;
+  let i = 0, s = 0, a = -1, c = 0;
+  for (;s < r.length; ) if (i < o.length && o.charAt(i) === r.charAt(s)) i += 1, s += 1; else if (i < o.length && "*" === o.charAt(i)) a = i, 
+  c = s, i += 1; else {
     if (-1 === a) return !1;
-    s = a + 1, c += 1, i = c;
+    i = a + 1, c += 1, s = c;
   }
-  for (;s < r.length && "*" === r.charAt(s); ) s += 1;
-  return s === r.length;
+  for (;i < o.length && "*" === o.charAt(i); ) i += 1;
+  return i === o.length;
 }
 
-function matchesPermissionRule(e, t, o, r) {
-  return !!wildcardMatch(e.action, t, r) && wildcardMatch(e.resource, o, r);
+function matchesPermissionRule(e, t, n, o) {
+  return !!wildcardMatch(e.action, t, o) && wildcardMatch(e.resource, n, o);
 }
 
-function effectivePermission(e, t, o, r) {
-  if (0 === o.length) return {
+function effectivePermission(e, t, n, o) {
+  if (0 === n.length) return {
     effect: "allow",
     verdicts: []
   };
-  const n = function ignoresPermissionCase(e, t) {
-    return void 0 !== (null == t ? void 0 : t.caseInsensitive) ? t.caseInsensitive : l.has(e) ? "win32" === process.platform || "darwin" === process.platform : "win32" === process.platform;
-  }(t, r), s = o.map(o => function evaluateResource(e, t, o, r) {
-    var n, s, i;
-    const a = [ ...(null !== (n = e.agent) && void 0 !== n ? n : []).map(e => [ e, "agent" ]), ...(null !== (s = e.config) && void 0 !== s ? s : []).map(e => [ e, "config" ]), ...(null !== (i = e.session) && void 0 !== i ? i : []).map(e => [ e, "session" ]) ];
+  const r = function ignoresPermissionCase(e, t) {
+    return void 0 !== (null == t ? void 0 : t.caseInsensitive) ? t.caseInsensitive : m.has(e) ? "win32" === process.platform || "darwin" === process.platform : "win32" === process.platform;
+  }(t, o), i = n.map(n => function evaluateResource(e, t, n, o) {
+    var r, i, s;
+    const a = [ ...(null !== (r = e.agent) && void 0 !== r ? r : []).map(e => [ e, "agent" ]), ...(null !== (i = e.config) && void 0 !== i ? i : []).map(e => [ e, "config" ]), ...(null !== (s = e.session) && void 0 !== s ? s : []).map(e => [ e, "session" ]) ];
     let c, l;
     for (let e = a.length - 1; e >= 0; e -= 1) {
-      const n = a[e];
-      if (matchesPermissionRule(n[0], t, o, r)) {
-        c = n[0], l = n[1];
+      const r = a[e];
+      if (matchesPermissionRule(r[0], t, n, o)) {
+        c = r[0], l = r[1];
         break;
       }
     }
     if (void 0 === c || "ask" === c.effect) {
       var u;
-      const n = null !== (u = e.saved) && void 0 !== u ? u : [];
-      for (let e = n.length - 1; e >= 0; e -= 1) {
-        const s = n[e];
-        if (matchesPermissionRule(s, t, o, r)) {
-          c = s, l = "saved";
+      const r = null !== (u = e.saved) && void 0 !== u ? u : [];
+      for (let e = r.length - 1; e >= 0; e -= 1) {
+        const i = r[e];
+        if (matchesPermissionRule(i, t, n, o)) {
+          c = i, l = "saved";
           break;
         }
       }
     }
     return void 0 === c || void 0 === l ? {
-      resource: o,
+      resource: n,
       effect: "ask"
     } : {
-      resource: o,
+      resource: n,
       effect: c.effect,
       rule: c,
       layer: l
     };
-  }(e, t, o, n));
-  let i = "allow";
-  for (const e of s) u[e.effect] > u[i] && (i = e.effect);
+  }(e, t, n, r));
+  let s = "allow";
+  for (const e of i) g[e.effect] > g[s] && (s = e.effect);
   return {
-    effect: i,
-    verdicts: s
+    effect: s,
+    verdicts: i
   };
 }
 
@@ -131,18 +142,18 @@ function formatPermissionVerdict(e) {
   return `${e.resource} -> ${e.effect} (${null !== (t = e.layer) && void 0 !== t ? t : "default"})` + (e.rule ? ` ${JSON.stringify(e.rule)}` : "");
 }
 
-let d = /*#__PURE__*/ function(e) {
+let y = /*#__PURE__*/ function(e) {
   return e.ASK = "ask", e.DENY = "deny", e.UNKNOWN = "unknown", e;
-}({}), f = /*#__PURE__*/ function(e) {
+}({}), S = /*#__PURE__*/ function(e) {
   return e.REPORT = "report", e.LIST = "list", e;
 }({});
 
-const toPosixRelative = (e, t) => n.relative(e, t).split(n.sep).join("/"), h = {
+const toPosixRelative = (e, t) => r.relative(e, t).split(r.sep).join("/"), v = {
   rejection: {
     headline: {
-      [d.ASK]: "permission ask rejected.",
-      [d.DENY]: "denied by rule.",
-      [d.UNKNOWN]: "permission not allowed."
+      [y.ASK]: "permission ask rejected.",
+      [y.DENY]: "denied by rule.",
+      [y.UNKNOWN]: "permission not allowed."
     },
     action: "action",
     resources: "resources",
@@ -158,15 +169,11 @@ const toPosixRelative = (e, t) => n.relative(e, t).split(n.sep).join("/"), h = {
     truncated: e => `(Results are truncated: showing first ${e} results. Consider using a more specific path or pattern.)`
   }
 }, formatRejectionMessage = e => {
-  const t = [ h.rejection.headline[e.trigger], `${h.rejection.action}: ${e.action}`, `${h.rejection.resources}: ${JSON.stringify(e.resources)}` ];
-  return e.trigger === d.DENY && (e.rules.length > 0 && t.push(`${h.rejection.rules}: ${JSON.stringify(e.rules)}`), 
-  e.reason && t.push(`${h.rejection.reason}: ${e.reason}`)), e.feedback && t.push(`${h.rejection.feedback}: ${e.feedback}`), 
-  e.trigger === d.UNKNOWN && t.push(`${h.rejection.effective}: ${e.effective}`), t.join("\n");
-}, formatSearchContent = e => {
-  const t = e.paths.map(t => toPosixRelative(e.root, t)), o = e.format === f.LIST ? e.paths.map(e => e.split(n.sep).join("/")) : [ e.root.split(n.sep).join("/"), h.search.separator, ...t ];
-  return e.truncated ? o.push("", h.search.truncated(t.length)) : 0 === t.length ? o.push(h.search.noFiles) : e.format !== f.LIST && o.push(h.search.total(t.length)), 
-  o.join("\n");
-}, p = "glob", m = "external_directory", g = /*#__PURE__*/ i.Schema.Struct({
+  const t = [ v.rejection.headline[e.trigger], `${v.rejection.action}: ${e.action}`, `${v.rejection.resources}: ${JSON.stringify(e.resources)}` ];
+  return e.trigger === y.DENY && (e.rules.length > 0 && t.push(`${v.rejection.rules}: ${JSON.stringify(e.rules)}`), 
+  e.reason && t.push(`${v.rejection.reason}: ${e.reason}`)), e.feedback && t.push(`${v.rejection.feedback}: ${e.feedback}`), 
+  e.trigger === y.UNKNOWN && t.push(`${v.rejection.effective}: ${e.effective}`), t.join("\n");
+}, w = /*#__PURE__*/ i.Schema.Struct({
   pattern: /*#__PURE__*/ i.Schema.Union([ /*#__PURE__*/ i.Schema.String.annotate({
     description: "Glob pattern to match files against"
   }), /*#__PURE__*/ i.Schema.Array(i.Schema.String).annotate({
@@ -198,35 +205,51 @@ const toPosixRelative = (e, t) => n.relative(e, t).split(n.sep).join("/"), h = {
   deep: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Number.annotate({
     description: "Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited)."
   })),
-  format: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Literals([ f.REPORT, f.LIST ]).annotate({
-    description: `Result text format: "${f.REPORT}" (search directory, separator, relative paths, total; default) or "${f.LIST}" (absolute paths, one per line).`
+  format: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Literals([ S.REPORT, S.LIST ]).annotate({
+    description: `Result text format: "${S.REPORT}" (search directory, separator, relative paths, total; default) or "${S.LIST}" (absolute paths, one per line).`
   }))
-}), y = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
+}), b = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
   path: i.Schema.String
-})), resolveIntegerOption = (e, t) => "number" == typeof e && Number.isFinite(e) && t(e) ? Math.floor(e) : void 0, filterStringItems = e => e.filter(e => "string" == typeof e), resolveDeep = e => resolveIntegerOption(e, e => e >= 0);
-
-var S = /*#__PURE__*/ function(e) {
-  return e.VCS = "vcs", e.HIDDEN = "hidden", e.EXCLUDE = "exclude", e;
-}(S || {});
-
-const createGlobMatcher = e => s(e, {
+})), resolveIntegerOption = (e, t) => "number" == typeof e && Number.isFinite(e) && t(e) ? Math.floor(e) : void 0, filterStringItems = e => e.filter(e => "string" == typeof e), resolveDeep = e => resolveIntegerOption(e, e => e >= 0), createGlobMatcher = e => a(e, {
   dot: !0,
   nonegate: !0
-}), ruleMatches = (e, t, o) => {
-  if (e.action !== t && "*" !== e.action) return !1;
-  const r = createGlobMatcher(e.resource);
-  return o.some(e => r(e));
-}, literalDirectoryPrefix = e => {
-  const t = [];
-  for (const o of e.split(/[/\\]/)) {
-    if (!o || /[*?[\]{}()!+@]/.test(o)) break;
-    t.push(o);
+});
+
+let $ = /*#__PURE__*/ function(e) {
+  return e.VCS = "vcs", e.HIDDEN = "hidden", e.EXCLUDE = "exclude", e;
+}({});
+
+const E = {
+  [$.VCS]: "the .git directory is always excluded",
+  [$.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
+  [$.EXCLUDE]: "the directory matches an exclude pattern"
+}, ignoreReasonOf = (e, t, n, o, r) => {
+  const i = toPosixRelative(e, n).split("/");
+  if (i.some(e => ".git" === e)) return $.VCS;
+  if (!o && i.some(e => e.startsWith(".") && "." !== e && ".." !== e)) return $.HIDDEN;
+  if (r.length > 0) {
+    const e = toPosixRelative(t, n);
+    if (r.some(t => {
+      const n = createGlobMatcher(t);
+      return n(e) || n(`${e}/**`);
+    })) return $.EXCLUDE;
   }
-  return t.join("/");
-}, v = {
-  [S.VCS]: "the .git directory is always excluded",
-  [S.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
-  [S.EXCLUDE]: "the directory matches an exclude pattern"
+}, patternIgnoreVerdict = (e, t, n, r, i, a) => {
+  const labelOf = e => o.isAbsolute(e) || "." === n ? e : `${n}/${e}`, c = s(r);
+  if ("." !== c && "/" !== c) {
+    const n = ignoreReasonOf(e, t, o.resolve(t, c), i, a);
+    if (n) return {
+      pattern: r,
+      reason: n,
+      label: labelOf(c)
+    };
+  }
+  const l = ignoreReasonOf(e, t, o.resolve(t, r), i, a);
+  if (l) return {
+    pattern: r,
+    reason: l,
+    label: labelOf(r)
+  };
 }, normalizePatterns = e => {
   var t;
   return "string" == typeof e ? null !== (t = (e => {
@@ -241,183 +264,103 @@ const createGlobMatcher = e => s(e, {
       return;
     }
   })(e)) && void 0 !== t ? t : [ e ] : Array.isArray(e) ? filterStringItems(e) : [];
-}, resolveFormat = e => e === f.LIST ? f.LIST : f.REPORT, createMyGlobTool = e => {
-  const s = new Map;
-  return {
-    definition: {
-      name: "myglob",
-      description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
-      options: {
-        permission: p,
-        codemode: !1
+}, resolveFormat = e => e === S.LIST ? S.LIST : S.REPORT, x = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
+  path: i.Schema.String
+})), isOutsideLocation = (e, t) => {
+  const n = o.relative(t, e);
+  return "" !== n && (n.startsWith("..") || o.isAbsolute(n));
+}, ruleMatches = (e, t, n) => {
+  if (e.action !== t && "*" !== e.action) return !1;
+  const o = createGlobMatcher(e.resource);
+  return n.some(e => o(e));
+}, createPermissionAuthorizer = (e, t) => async n => {
+  const {context: o, action: r, resources: i, save: s, metadata: a} = n, l = String(o.id);
+  t.delete(l);
+  try {
+    await e.permission.assert({
+      sessionID: o.sessionID,
+      agent: o.agent,
+      source: {
+        type: "tool",
+        messageID: o.messageID,
+        id: o.id
       },
-      input: g,
-      output: y,
-      execute: async (i, a) => {
-        const c = (e => {
-          var t, o, r, n;
-          const {path: s, ...i} = e, a = "undefined" === s || "null" === s ? void 0 : s;
-          return {
-            ...i,
-            path: null != a ? a : ".",
-            pattern: normalizePatterns(e.pattern),
-            exclude: normalizePatterns(e.exclude),
-            hidden: null !== (t = e.hidden) && void 0 !== t && t,
-            follow: null !== (o = e.follow) && void 0 !== o && o,
-            showDirectories: null !== (r = e.showDirectories) && void 0 !== r && r,
-            noShowFiles: null !== (n = e.noShowFiles) && void 0 !== n && n,
-            limit: (c = e.limit, null !== (l = resolveIntegerOption(c, e => e > 0)) && void 0 !== l ? l : 100),
-            deep: resolveDeep(e.deep),
-            format: resolveFormat(e.format)
-          };
-          var c, l;
-        })(i), l = c.path;
-        if (0 === c.pattern.length) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
-        if (c.pattern.length > 1 && c.pattern.some(e => n.isAbsolute(e))) throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
-        const u = [ ...c.pattern, l ], f = String(a.id), h = {
-          root: l,
-          path: c.path,
-          hidden: c.hidden,
-          follow: c.follow,
-          limit: c.limit
-        }, authorize = async (o, r, n) => {
-          s.delete(f);
-          try {
-            await e.permission.assert({
-              sessionID: a.sessionID,
-              agent: a.agent,
-              source: {
-                type: "tool",
-                messageID: a.messageID,
-                id: a.id
-              },
-              action: o,
-              resources: [ ...r ],
-              ...n ? {
-                save: [ ...n ]
-              } : {},
-              metadata: h
-            });
-          } catch (n) {
-            if ("Tool.Error" !== asRecordEnsure(n)._tag) throw n;
-            throw await (async (o, r, n, s, i) => {
-              var a, c, l;
-              const u = (e => {
-                var t;
-                const o = asRecordEnsure(e.error), r = asRecordEnsure(e).rules;
-                return {
-                  rules: normalizePermissionRules(null !== (t = o.rules) && void 0 !== t ? t : r),
-                  reason: "string" == typeof o.reason ? o.reason : void 0,
-                  message: e.message,
-                  feedback: "string" == typeof o.feedback ? o.feedback : void 0
-                };
-              })(o), f = (null == r ? void 0 : r.effect) === d.ASK ? d.ASK : (null == r ? void 0 : r.effect) === d.DENY ? d.DENY : u.feedback ? d.ASK : u.rules.length > 0 ? d.DENY : d.UNKNOWN, h = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
-                sessionID: i.sessionID
-              })), p = [ ...null !== (a = h.agent) && void 0 !== a ? a : [], ...null !== (c = h.session) && void 0 !== c ? c : [] ], m = effectivePermission(h, n, s), g = m.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
-              let y = u.rules.filter(e => ruleMatches(e, n, s));
-              return 0 === y.length && (y = p.filter(e => ruleMatches(e, n, s))), 0 === y.length && (y = g), 
-              0 === y.length && (y = u.rules), new t.Tool.Error({
-                message: formatRejectionMessage({
-                  trigger: f,
-                  action: n,
-                  resources: s,
-                  rules: y,
-                  reason: null !== (l = u.reason) && void 0 !== l ? l : u.message,
-                  feedback: u.feedback,
-                  effective: m.effect
-                }),
-                error: o.error,
-                metadata: {
-                  action: n,
-                  resources: [ ...s ],
-                  trigger: f,
-                  rules: [ ...y ],
-                  effective: m.effect,
-                  verdicts: [ ...m.verdicts ]
-                }
-              });
-            })(n, s.get(f), o, r, a);
-          }
-        }, g = n.resolve(e.location.directory, l), y = await r.stat(g).catch(() => {});
-        if (!y) throw new Error(`Search path does not exist: ${l}`);
-        if (!y.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
-        const assertSearchable = (t, o) => {
-          const r = ((e, t, o, r, n) => {
-            const s = toPosixRelative(e, o).split("/");
-            if (s.some(e => ".git" === e)) return S.VCS;
-            if (!r && s.some(e => e.startsWith(".") && "." !== e && ".." !== e)) return S.HIDDEN;
-            if (n.length > 0) {
-              const e = toPosixRelative(t, o);
-              if (n.some(t => {
-                const o = createGlobMatcher(t);
-                return o(e) || o(`${e}/**`);
-              })) return S.EXCLUDE;
-            }
-          })(e.location.directory, g, t, c.hidden, c.exclude);
-          if (r) throw new Error(`Search path is ignored: ${o} (${v[r]})`);
-        };
-        assertSearchable(g, l);
-        for (const e of c.pattern) {
-          const t = literalDirectoryPrefix(e);
-          if (!t) continue;
-          const o = n.isAbsolute(t) || "." === l ? t : `${l}/${t}`;
-          assertSearchable(n.resolve(g, t), o);
-        }
-        ((e, t) => {
-          const o = n.relative(t, e);
-          return "" !== o && (o.startsWith("..") || n.isAbsolute(o));
-        })(g, e.location.directory) && await authorize(m, [ g.split(n.sep).join("/") ]), 
-        await authorize(p, u, [ "*" ]);
-        const w = [];
-        let b = !1;
-        for await (const e of async function* search(e, t) {
-          const {pattern: r, exclude: n, hidden: s, follow: i, deep: a} = t;
-          try {
-            let c = {
-              cwd: e,
-              absolute: !0,
-              dot: s,
-              followSymbolicLinks: i,
-              suppressErrors: !0,
-              objectMode: !0,
-              ignore: [ "**/.git/**", ...s ? [] : [ "**/.*" ], ...n ],
-              unique: !0,
-              markDirectories: !0
-            };
-            "number" == typeof a && (c.deep = a), t.noShowFiles && t.showDirectories ? c.onlyDirectories = !0 : t.noShowFiles || t.showDirectories || (c.onlyFiles = !0);
-            const l = o.globStream(r, c);
-            for await (const e of l) yield e;
-          } catch (e) {
-            throw new Error(`Invalid glob in pattern ${r.join(", ")}: ${String(e)}`);
-          }
-        }(g, c)) {
-          if (w.length >= c.limit) {
-            b = !0;
-            break;
-          }
-          w.push(e.path);
-        }
-        const E = w.sort();
+      action: r,
+      resources: [ ...i ],
+      ...s ? {
+        save: [ ...s ]
+      } : {},
+      metadata: a
+    });
+  } catch (n) {
+    if ("Tool.Error" !== asRecordEnsure(n)._tag) throw n;
+    throw await (async (t, n, o, r, i) => {
+      var s, a, l;
+      const u = (e => {
+        var t;
+        const n = asRecordEnsure(e.error), o = asRecordEnsure(e).rules;
         return {
-          output: E.map(t => ({
-            path: toPosixRelative(e.location.directory, t)
-          })),
-          content: formatSearchContent({
-            root: g,
-            paths: E,
-            truncated: b,
-            format: c.format
-          }),
-          metadata: {
-            count: E.length,
-            truncated: b
-          }
+          rules: normalizePermissionRules(null !== (t = n.rules) && void 0 !== t ? t : o),
+          reason: "string" == typeof n.reason ? n.reason : void 0,
+          message: e.message,
+          feedback: "string" == typeof n.feedback ? n.feedback : void 0
         };
-      }
-    },
-    observations: s
-  };
-}, w = [ "opencode.json", "opencode.jsonc" ], b = [ "permissions", "policies" ], E = /*#__PURE__*/ i.Schema.Struct({
+      })(t), d = (null == n ? void 0 : n.effect) === y.ASK ? y.ASK : (null == n ? void 0 : n.effect) === y.DENY ? y.DENY : u.feedback ? y.ASK : u.rules.length > 0 ? y.DENY : y.UNKNOWN, f = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
+        sessionID: i.sessionID
+      })), h = [ ...null !== (s = f.agent) && void 0 !== s ? s : [], ...null !== (a = f.session) && void 0 !== a ? a : [] ], p = effectivePermission(f, o, r), m = p.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
+      let g = u.rules.filter(e => ruleMatches(e, o, r));
+      return 0 === g.length && (g = h.filter(e => ruleMatches(e, o, r))), 0 === g.length && (g = m), 
+      0 === g.length && (g = u.rules), new c.Tool.Error({
+        message: formatRejectionMessage({
+          trigger: d,
+          action: o,
+          resources: r,
+          rules: g,
+          reason: null !== (l = u.reason) && void 0 !== l ? l : u.message,
+          feedback: u.feedback,
+          effective: p.effect
+        }),
+        error: t.error,
+        metadata: {
+          action: o,
+          resources: [ ...r ],
+          trigger: d,
+          rules: [ ...g ],
+          effective: p.effect,
+          verdicts: [ ...p.verdicts ]
+        }
+      });
+    })(n, t.get(l), r, i, o);
+  }
+};
+
+function _disableCodemode(e) {
+  return e.options.codemode = !1, e;
+}
+
+const R = /*#__PURE__*/ i.Schema.Struct({
+  path: /*#__PURE__*/ i.Schema.String.annotate({
+    description: "File or directory path to read."
+  }),
+  offset: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Number.annotate({
+    description: "Line number to start reading from (default: 1)."
+  })),
+  limit: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Number.annotate({
+    description: "Maximum number of lines to read (defaults to and capped at 2000)."
+  }))
+}), k = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
+  line: i.Schema.Number,
+  content: i.Schema.String
+})), formatFileContent = (e, t, n, o) => {
+  const r = [ `Read file ${e}, lines ${t}-${n.length > 0 ? t + n.length - 1 : t - 1}` ];
+  return void 0 !== o.pastEndLines && r.push(`(offset is past the end; the file has ${o.pastEndLines} lines)`), 
+  r.push(...n.map((e, n) => `${t + n}: ${e}`)), void 0 !== o.next && r.push(`[Output truncated. Continue reading with offset: ${o.next}]`), 
+  r.join("\n");
+}, formatDirectoryContent = (e, t, n, o) => {
+  const r = [ `Read directory ${e}, entries ${t}-${n.length > 0 ? t + n.length - 1 : t - 1}`, ...n ];
+  return void 0 !== o && r.push(`[Output truncated. Continue reading with offset: ${o}]`), 
+  r.join("\n");
+}, D = [ "opencode.json", "opencode.jsonc" ], N = [ "permissions", "policies" ], A = /*#__PURE__*/ i.Schema.Struct({
   key: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.String.annotate({
     description: "Single top-level configuration key to resolve."
   })),
@@ -433,7 +376,7 @@ const createGlobMatcher = e => s(e, {
   agent: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.String.annotate({
     description: "Agent id whose permission rules are used. Defaults to the current session agent."
   }))
-}), $ = /*#__PURE__*/ i.Schema.Struct({
+}), j = /*#__PURE__*/ i.Schema.Struct({
   sources: /*#__PURE__*/ i.Schema.Array(i.Schema.String),
   documents: i.Schema.Number,
   topLevel: /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
@@ -457,101 +400,371 @@ const createGlobMatcher = e => s(e, {
 }), readConfigSource = async e => {
   const t = await (async e => {
     let t;
-    for (const o of w) {
-      const s = n.join(e, o), i = await r.stat(s).catch(() => {});
-      null != i && i.isFile() && (t = s);
+    for (const o of D) {
+      const i = r.join(e, o), s = await n.stat(i).catch(() => {});
+      null != s && s.isFile() && (t = i);
     }
     return t;
   })(e);
   if (!t) return;
-  const o = await r.readFile(t, "utf8").catch(() => {});
+  const o = await n.readFile(t, "utf8").catch(() => {});
   if (!o) return;
-  const s = a.parseJSONC(o);
-  return "object" == typeof s && s && !Array.isArray(s) ? {
+  const i = l.parseJSONC(o);
+  return "object" == typeof i && i && !Array.isArray(i) ? {
     entry: {
       type: "document",
       path: t,
-      info: asRecordEnsure(s)
+      info: asRecordEnsure(i)
     },
     source: t
   } : void 0;
-}, k = "glob";
+};
 
-var D = /*#__PURE__*/ e.Plugin.define({
+var I = /*#__PURE__*/ e.Plugin.define({
   id: "opc-arise",
   async setup(e) {
-    var t;
-    const o = null !== (t = e.options) && void 0 !== t ? t : {};
-    if (o.disable) return async () => {};
-    const {definition: r, observations: s} = createMyGlobTool(e), i = await e.permission.hook("evaluate", e => {
-      e.action !== p && e.action !== m || e.source && "tool" === e.source.type && s.set(String(e.source.id), {
+    var i;
+    const s = null !== (i = e.options) && void 0 !== i ? i : {};
+    if (s.disable) return async () => {};
+    const {definition: a, observations: c} = (e => {
+      const i = new Map, s = createPermissionAuthorizer(e, i);
+      return {
+        definition: {
+          name: h.MyGlob,
+          description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
+          options: {
+            permission: f.Glob,
+            codemode: {
+              output: x
+            }
+          },
+          input: w,
+          output: b,
+          execute: async (i, a) => {
+            const c = (e => {
+              var t, n, o, r;
+              const {path: i, ...s} = e, a = "undefined" === i || "null" === i ? void 0 : i;
+              return {
+                ...s,
+                path: null != a ? a : ".",
+                pattern: normalizePatterns(e.pattern),
+                exclude: normalizePatterns(e.exclude),
+                hidden: null !== (t = e.hidden) && void 0 !== t && t,
+                follow: null !== (n = e.follow) && void 0 !== n && n,
+                showDirectories: null !== (o = e.showDirectories) && void 0 !== o && o,
+                noShowFiles: null !== (r = e.noShowFiles) && void 0 !== r && r,
+                limit: (c = e.limit, null !== (l = resolveIntegerOption(c, e => e > 0)) && void 0 !== l ? l : 100),
+                deep: resolveDeep(e.deep),
+                format: resolveFormat(e.format)
+              };
+              var c, l;
+            })(i), l = c.path;
+            (e => {
+              if (0 === e.length) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
+              if (e.length > 1 && e.some(e => o.isAbsolute(e))) throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
+            })(c.pattern);
+            const u = o.resolve(e.location.directory, l), h = await n.stat(u).catch(() => null);
+            if (!h) throw new Error(`Search path does not exist: ${l}`);
+            if (!h.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
+            ((e, t, n, o, r, i) => {
+              const s = ignoreReasonOf(e, t, n, r, i);
+              if (s) throw new Error(`Search path is ignored: ${o} (${E[s]})`);
+            })(e.location.directory, u, u, l, c.hidden, c.exclude);
+            const {searchable: p, ignored: m} = ((e, t, n, o, r, i) => {
+              const s = [], a = [];
+              for (const c of o) {
+                const o = patternIgnoreVerdict(e, t, n, c, r, i);
+                o ? a.push(o) : s.push(c);
+              }
+              if (0 === s.length && a.length > 0) {
+                const e = a[0];
+                throw new Error(`Search path is ignored: ${e.label} (${E[e.reason]})`);
+              }
+              return {
+                searchable: s,
+                ignored: a
+              };
+            })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...p, l ], y = {
+              root: l,
+              path: c.path,
+              hidden: c.hidden,
+              follow: c.follow,
+              limit: c.limit
+            };
+            isOutsideLocation(u, e.location.directory) && await s({
+              context: a,
+              action: d,
+              resources: [ u.split(o.sep).join("/") ],
+              metadata: y
+            }), await s({
+              context: a,
+              action: f.Glob,
+              resources: g,
+              save: [ "*" ],
+              metadata: y
+            });
+            const w = await (async (e, t) => {
+              const n = [];
+              let o = !1;
+              for await (const r of e) {
+                if (n.length >= t) {
+                  o = !0;
+                  break;
+                }
+                n.push(r.path);
+              }
+              return {
+                found: n.sort(),
+                truncated: o
+              };
+            })(async function* search(e, n) {
+              const {pattern: o, exclude: r, hidden: i, follow: s, deep: a} = n;
+              try {
+                let c = {
+                  cwd: e,
+                  absolute: !0,
+                  dot: i,
+                  followSymbolicLinks: s,
+                  suppressErrors: !0,
+                  objectMode: !0,
+                  ignore: [ "**/.git/**", ...i ? [] : [ "**/.*" ], ...r ],
+                  unique: !0,
+                  markDirectories: !0
+                };
+                "number" == typeof a && (c.deep = a), n.noShowFiles && n.showDirectories ? c.onlyDirectories = !0 : n.noShowFiles || n.showDirectories || (c.onlyFiles = !0);
+                const l = t.globStream(o, c);
+                for await (const e of l) yield e;
+              } catch (e) {
+                throw new Error(`Invalid glob in pattern ${o.join(", ")}: ${String(e)}`);
+              }
+            }(u, {
+              ...c,
+              pattern: p
+            }), c.limit);
+            return ((e, t, n, o, i) => {
+              const s = (e => {
+                const t = e.paths.map(t => toPosixRelative(e.root, t)), n = e.format === S.LIST ? e.paths.map(e => e.split(r.sep).join("/")) : [ e.root.split(r.sep).join("/"), v.search.separator, ...t ];
+                return e.truncated ? n.push("", v.search.truncated(t.length)) : 0 === t.length ? n.push(v.search.noFiles) : e.format !== S.LIST && n.push(v.search.total(t.length)), 
+                n.join("\n");
+              })({
+                root: t,
+                paths: n.found,
+                truncated: n.truncated,
+                format: o
+              }), a = i.length > 0 ? `${s}\n[Ignored patterns (invalid): ${i.map(e => `${e.pattern} (${E[e.reason]})`).join(", ")}]` : s;
+              return {
+                output: n.found.map(t => ({
+                  path: toPosixRelative(e, t)
+                })),
+                content: a,
+                metadata: {
+                  count: n.found.length,
+                  truncated: n.truncated,
+                  ignored: i
+                }
+              };
+            })(e.location.directory, u, w, c.format, m);
+          }
+        },
+        observations: i
+      };
+    })(e), {definition: l, observations: m} = (e => {
+      const t = new Map, i = createPermissionAuthorizer(e, t), s = {
+        name: h.MyRead,
+        description: "Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.",
+        options: {
+          permission: f.Read,
+          codemode: {
+            output: k
+          }
+        },
+        input: R,
+        output: k,
+        execute: async (t, s) => {
+          const a = t;
+          if (0 === a.limit) throw new Error("limit must be greater than 0");
+          const c = (e => {
+            var t, n;
+            return {
+              path: e.path,
+              offset: null !== (t = resolveIntegerOption(e.offset, e => e >= 1 || e < 0)) && void 0 !== t ? t : 1,
+              limit: null !== (n = resolveIntegerOption(e.limit, e => e >= 1)) && void 0 !== n ? n : 2e3
+            };
+          })(a), l = c.path, u = {
+            path: l,
+            offset: c.offset,
+            limit: c.limit
+          }, h = o.resolve(e.location.directory, l), p = await n.stat(h).catch(() => null);
+          if (!p) throw new Error(`File does not exist: ${l}`);
+          if (isOutsideLocation(h, e.location.directory) && await i({
+            context: s,
+            action: d,
+            resources: [ h.split(o.sep).join("/") ],
+            metadata: u
+          }), await i({
+            context: s,
+            action: f.Read,
+            resources: [ l ],
+            metadata: u
+          }), p.isDirectory()) {
+            const e = (m = await n.readdir(h, {
+              withFileTypes: !0
+            }), [ ...m ].sort((e, t) => e.isDirectory() === t.isDirectory() ? e.name.localeCompare(t.name) : e.isDirectory() ? -1 : 1).map(e => e.isDirectory() ? `${e.name}${r.sep}` : e.name)), {start: t, selected: o, next: i} = ((e, t, n) => {
+              const o = Math.max(1, t), r = ((e, t, n) => e.slice(t - 1, t - 1 + n))(e, o, n);
+              return {
+                start: o,
+                selected: r,
+                next: o - 1 + n < e.length ? o + r.length : void 0
+              };
+            })(e, c.offset, c.limit);
+            return {
+              output: o.map((e, n) => ({
+                line: t + n,
+                content: e
+              })),
+              content: formatDirectoryContent(l, t, o, i),
+              metadata: {
+                count: o.length,
+                offset: t,
+                next: i,
+                truncated: void 0 !== i,
+                oversized: !1
+              }
+            };
+          }
+          var m;
+          const {start: g, pastEndLines: y, selected: S, next: v, oversized: w} = ((e, t, n, o) => {
+            const r = e.length, i = t > r, s = t < 0 || i ? Math.max(1, r + 1 - Math.min(n, 100)) : t, a = [];
+            let c, l = 0, u = !1;
+            for (let t = s - 1; t < r; t++) {
+              const r = e[t];
+              if (a.length >= n) {
+                c = t + 1;
+                break;
+              }
+              const i = Buffer.byteLength(r, "utf8"), s = i + 1;
+              if (a.length > 0 && l + s > 51200) {
+                c = t + 1;
+                break;
+              }
+              if (r.includes("\0")) throw new Error(`File is binary: ${o}`);
+              if (0 === a.length && i > 51200) {
+                a.push(r.slice(0, 2e3)), u = !0, c = t + 2;
+                break;
+              }
+              a.push(r), l += s;
+            }
+            return {
+              start: s,
+              pastEndLines: i ? r : void 0,
+              selected: a,
+              next: c,
+              oversized: u
+            };
+          })((e => {
+            const t = e.replace(/^\uFEFF/, "").split(/\r?\n/);
+            return t.length > 0 && "" === t[t.length - 1] && t.pop(), t;
+          })(await n.readFile(h, "utf8")), c.offset, c.limit, l);
+          return {
+            output: S.map((e, t) => ({
+              line: g + t,
+              content: e
+            })),
+            content: formatFileContent(l, g, S, {
+              pastEndLines: y,
+              next: v
+            }),
+            metadata: {
+              count: S.length,
+              offset: g,
+              next: v,
+              truncated: void 0 !== v || w,
+              oversized: w
+            }
+          };
+        }
+      };
+      return {
+        definition: s,
+        observations: t
+      };
+    })(e), g = await e.permission.hook("evaluate", e => {
+      if (!e.source || "tool" !== e.source.type) return;
+      const t = String(e.source.id);
+      e.action !== f.Glob && e.action !== d || c.set(t, {
+        effect: e.effect
+      }), e.action !== f.Read && e.action !== d || m.set(t, {
         effect: e.effect
       });
-    }), a = o.replaceBuiltInTool, l = !0 === a || "object" == typeof a && !0 === a[k], u = await e.tool.transform(t => {
+    }), y = await e.tool.transform(t => {
       t.namespace({
         name: "arise",
         description: "Arise namespace"
-      }), t.add(r), l && t.add(function overrideOpenCodeToolDefinition(e, t) {
+      }), t.add(_disableCodemode(a)), t.add(_disableCodemode(l)), function shouldReplaceBuiltInTool(e, t) {
+        return !0 === e || "object" == typeof e && !0 === e[t];
+      }(s.replaceBuiltInTool, f.Glob) && t.add(function overrideOpenCodeToolDefinition(e, t) {
         return "function" == typeof t ? t(e) : {
           ...e,
           ...t
         };
-      }(r, e => (l && (e.name = k), e))), t.add((e => ({
+      }(a, e => (e.name = p[h.MyGlob], _disableCodemode(e)))), t.add((e => ({
         name: "effective_value",
         description: "Report effective configuration values: top-level keys (last defined document wins), policy evaluation order (earliest loaded first), and the permission verdict for an action. Reads only the project and global opencode.json(c) documents.",
         options: {
-          codemode: !0
+          codemode: {
+            output: j
+          }
         },
-        input: E,
-        output: $,
-        execute: async (t, o) => {
-          var r, s, i, a, l, u;
-          const d = t, f = null !== (r = d.keys) && void 0 !== r ? r : d.key ? [ d.key ] : b, h = null !== (s = process.env.OPENCODE_CONFIG_DIR) && void 0 !== s ? s : n.join(c.homedir(), ".config", "opencode"), p = e.location.directory, m = h === p ? [ p ] : [ h, p ], g = await (async e => {
-            const t = [], o = [], r = [];
-            for (const n of e) {
+        input: A,
+        output: j,
+        execute: async (t, n) => {
+          var o, i, s, a, c, l;
+          const d = t, f = null !== (o = d.keys) && void 0 !== o ? o : d.key ? [ d.key ] : N, h = null !== (i = process.env.OPENCODE_CONFIG_DIR) && void 0 !== i ? i : r.join(u.homedir(), ".config", "opencode"), p = e.location.directory, m = h === p ? [ p ] : [ h, p ], g = await (async e => {
+            const t = [], n = [], o = [];
+            for (const r of e) {
               let e;
               try {
-                e = await readConfigSource(n);
+                e = await readConfigSource(r);
               } catch (e) {
-                r.push(`unreadable config document in ${n}: ${String(e)}`);
+                o.push(`unreadable config document in ${r}: ${String(e)}`);
                 continue;
               }
-              e && (t.push(e.entry), o.push(e.source));
+              e && (t.push(e.entry), n.push(e.source));
             }
             return {
               entries: t,
-              sources: o,
-              notes: r
+              sources: n,
+              notes: o
             };
           })(m), y = function effectiveTopLevelKeys(e, t) {
-            const o = {};
-            for (const r of t) o[r] = effectiveTopLevelKey(e, r);
-            return o;
+            const n = {};
+            for (const o of t) n[o] = effectiveTopLevelKey(e, o);
+            return n;
           }(g.entries, f), S = function configPermissionRules(e) {
             const t = [];
-            for (const o of e) "document" === o.type && t.push(...normalizePermissionRules(o.info.permissions));
+            for (const n of e) "document" === n.type && t.push(...normalizePermissionRules(n.info.permissions));
             return t;
           }(g.entries), v = function effectivePolicies(e) {
             return e.flatMap(e => {
               var t;
               return "document" === e.type && null !== (t = e.info.policies) && void 0 !== t ? t : [];
             });
-          }(g.entries), w = [ ...g.notes ], E = await readPermissionLayers(() => e.agent.list(), null !== (i = d.agent) && void 0 !== i ? i : String(o.agent), () => e.session.get({
-            sessionID: o.sessionID
-          })), $ = void 0 !== E.agent ? E : {
-            ...E,
+          }(g.entries), w = [ ...g.notes ], b = await readPermissionLayers(() => e.agent.list(), null !== (s = d.agent) && void 0 !== s ? s : String(n.agent), () => e.session.get({
+            sessionID: n.sessionID
+          })), $ = void 0 !== b.agent ? b : {
+            ...b,
             config: S
           };
-          void 0 !== E.agent && w.push("configured permissions are already merged into the agent rules"), 
+          void 0 !== b.agent && w.push("configured permissions are already merged into the agent rules"), 
           w.push('saved "Allow always" rules are not readable from the plugin API; they only settle ask'), 
           w.push("managed, integration, wellknown and overlay sources are not discovered; only project and global opencode.json(c) are read");
-          const k = f.map(e => {
+          const E = f.map(e => {
             const t = y[e];
             return {
               key: e,
               value: void 0 === t ? "undefined" : JSON.stringify(t)
             };
-          }), D = null !== (a = d.resources) && void 0 !== a ? a : [ "*" ], N = d.action ? effectivePermission($, d.action, D) : void 0, A = null !== (l = null == N ? void 0 : N.effect) && void 0 !== l ? l : "none", R = (null !== (u = null == N ? void 0 : N.verdicts) && void 0 !== u ? u : []).map(e => {
+          }), x = null !== (a = d.resources) && void 0 !== a ? a : [ "*" ], R = d.action ? effectivePermission($, d.action, x) : void 0, k = null !== (c = null == R ? void 0 : R.effect) && void 0 !== c ? c : "none", D = (null !== (l = null == R ? void 0 : R.verdicts) && void 0 !== l ? l : []).map(e => {
             var t;
             return {
               resource: e.resource,
@@ -559,37 +772,37 @@ var D = /*#__PURE__*/ e.Plugin.define({
               rule: e.rule ? JSON.stringify(e.rule) : "",
               layer: null !== (t = e.layer) && void 0 !== t ? t : "default"
             };
-          }), j = [];
-          j.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && j.push("  (no opencode.json(c) found in the project or global config directory)");
-          for (const e of g.sources) j.push(`  - ${e}`);
-          j.push(""), j.push("top-level keys (last defined document wins):");
-          for (const e of k) j.push(`  ${e.key} = ${e.value}`);
-          if (j.push(""), j.push(`configured permission rules (load order, ${S.length}):`), 
-          0 === S.length && j.push("  (none)"), S.forEach((e, t) => j.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
-          j.push(""), j.push(`policy items in evaluation order (earliest loaded first, ${v.length}):`), 
-          j.push(0 === v.length ? "  (none)" : `  ${JSON.stringify(v)}`), N) {
-            j.push(""), j.push(`permission for action "${d.action}":`), j.push(`  resources: ${JSON.stringify(D)}`), 
-            j.push(`  effect: ${A}`);
-            for (const e of N.verdicts) j.push(`  ${formatPermissionVerdict(e)}`);
+          }), A = [];
+          A.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && A.push("  (no opencode.json(c) found in the project or global config directory)");
+          for (const e of g.sources) A.push(`  - ${e}`);
+          A.push(""), A.push("top-level keys (last defined document wins):");
+          for (const e of E) A.push(`  ${e.key} = ${e.value}`);
+          if (A.push(""), A.push(`configured permission rules (load order, ${S.length}):`), 
+          0 === S.length && A.push("  (none)"), S.forEach((e, t) => A.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
+          A.push(""), A.push(`policy items in evaluation order (earliest loaded first, ${v.length}):`), 
+          A.push(0 === v.length ? "  (none)" : `  ${JSON.stringify(v)}`), R) {
+            A.push(""), A.push(`permission for action "${d.action}":`), A.push(`  resources: ${JSON.stringify(x)}`), 
+            A.push(`  effect: ${k}`);
+            for (const e of R.verdicts) A.push(`  ${formatPermissionVerdict(e)}`);
           }
-          j.push(""), j.push("notes:");
-          for (const e of w) j.push(`  - ${e}`);
+          A.push(""), A.push("notes:");
+          for (const e of w) A.push(`  - ${e}`);
           return {
             output: {
               sources: [ ...g.sources ],
               documents: g.entries.length,
-              topLevel: k,
+              topLevel: E,
               configuredRules: S.map(e => ({
                 action: e.action,
                 resource: e.resource,
                 effect: e.effect
               })),
               policyCount: v.length,
-              permissionEffect: A,
-              permission: R,
+              permissionEffect: k,
+              permission: D,
               notes: w
             },
-            content: j.join("\n"),
+            content: A.join("\n"),
             metadata: {
               documents: g.entries.length,
               keys: f.length
@@ -599,10 +812,10 @@ var D = /*#__PURE__*/ e.Plugin.define({
       }))(e));
     });
     return async () => {
-      await u.dispose(), await i.dispose();
+      await y.dispose(), await g.dispose();
     };
   }
 });
 
-exports.default = D;
+exports.default = I;
 //# sourceMappingURL=index.cjs.production.min.cjs.map
