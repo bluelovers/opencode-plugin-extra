@@ -7,7 +7,7 @@
  */
 import { Entry, globStream, Options as IFastGlobOptions } from "fast-glob"
 import { stat } from "node:fs/promises"
-import path from "node:path"
+import path from "upath2"
 import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, OPENCODE_GLOB_ACTION } from "../types/opencode-const.js"
 import { TOOL_NAME_MYGLOB } from "../types/plugin-const.js"
 import {

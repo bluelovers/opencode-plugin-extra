@@ -1,4 +1,4 @@
-import path from "node:path"
+import path from "upath2"
 
 /**
  * 判斷目標路徑 (Target Path) 是否落在 Location 目錄之外，

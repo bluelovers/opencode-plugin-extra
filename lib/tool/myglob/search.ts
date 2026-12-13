@@ -3,7 +3,8 @@
  * 上限截斷 (Truncated) 收斂與結果組裝皆為不依賴檔案系統的純邏輯，
  * 與工具外殼的權限閘門及 `fast-glob` 串流分離，契約可獨立驗證。
  */
-import path from "node:path"
+import path from "upath2"
+import globParent from "glob-parent"
 import { EnumOutputFormat, formatSearchContent, toPosixRelative } from "../../output-format.js"
 import { filterStringItems, resolveDeep, resolveLimit } from "@/util/options"
 import { createGlobMatcher } from "@/util/matcher"
@@ -32,22 +33,6 @@ export const IGNORE_REASON_DETAIL: Record<EnumIgnoreReason, string> =
 		[EnumIgnoreReason.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
 		[EnumIgnoreReason.EXCLUDE]: "the directory matches an exclude pattern",
 	}
-
-/**
- * 取得樣式的靜態目錄前綴 (Static Directory Prefix)：
- * 逐區段 (Segment) 累積至第一個含萬用字元 (Magic) 的區段為止；
- * 區段之後屬比對語意，無法視為具體目錄。
- */
-export const literalDirectoryPrefix = (pattern: string): string =>
-{
-	const literal: string[] = []
-	for (const segment of pattern.split(/[/\\]/))
-	{
-		if (!segment || /[*?[\]{}()!+@]/.test(segment)) break
-		literal.push(segment)
-	}
-	return literal.join("/")
-}
 
 /**
  * 判斷搜尋目標目錄 (Target Directory) 是否落在忽略區域 (Ignored Region)：
@@ -108,8 +93,12 @@ export const assertSearchable = (
 }
 
 /**
- * 斷言所有樣式的靜態目錄前綴 (Static Directory Prefix) 可被搜尋：
- * 樣式直接指向被忽略的目錄時，比對階段只會靜默回 0 筆，先於搜尋階段攔截。
+ * 斷言所有樣式的搜尋目標可被搜尋：
+ * ① 樣式的非魔法父路徑 (Non-magic Parent)——遍歷基底，由 `glob-parent` 以完整 glob 語意
+ * （跳脫、extglob、大括號）解析；`.` 與 `/` 代表基底即根目錄，已於呼叫端檢查過。
+ * ② 樣式字串本身——段落級檢查，攔截「魔法段落中的隱藏目錄」與「無魔法樣式直接指向的入口」。
+ * 兩者互補：父路徑涵蓋基底目錄的排除，樣式字串涵蓋入口與中段隱藏路徑，
+ * 否則樣式直接指向被忽略的目標時，比對階段只會靜默回 0 筆。
  */
 export const assertPatternPrefixesSearchable = (
 	location: string,
@@ -120,14 +109,18 @@ export const assertPatternPrefixesSearchable = (
 	excludes: readonly string[],
 ): void =>
 {
+	const labelOf = (target: string): string =>
+		path.isAbsolute(target)
+			? target
+			: searchPath === "." ? target : `${searchPath}/${target}`
 	for (const pattern of patterns)
 	{
-		const prefix = literalDirectoryPrefix(pattern)
-		if (!prefix) continue
-		const label = path.isAbsolute(prefix)
-			? prefix
-			: searchPath === "." ? prefix : `${searchPath}/${prefix}`
-		assertSearchable(location, root, path.resolve(root, prefix), label, hidden, excludes)
+		const parent = globParent(pattern)
+		if (parent !== "." && parent !== "/")
+		{
+			assertSearchable(location, root, path.resolve(root, parent), labelOf(parent), hidden, excludes)
+		}
+		assertSearchable(location, root, path.resolve(root, pattern), labelOf(pattern), hidden, excludes)
 	}
 }
 

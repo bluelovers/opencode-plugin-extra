@@ -9,7 +9,7 @@
  * 錯誤訊息會指出觸發的規則 (Matched Rule)、判定結果 (Effect) 與生效值所屬的層 (Layer)。
  */
 import { stat, readdir, readFile } from "node:fs/promises"
-import path from "node:path"
+import path from "upath2"
 import {
 	OPENCODE_EXTERNAL_DIRECTORY_ACTION,
 	OPENCODE_READ_ACTION,

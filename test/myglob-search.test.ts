@@ -8,7 +8,6 @@ import {
 	buildSearchResult,
 	collectSearchEntries,
 	ignoreReasonOf,
-	literalDirectoryPrefix,
 	normalizeSearchOptions,
 } from "../lib/tool/myglob/search.js"
 import { EnumOutputFormat } from "../lib/output-format.js"
@@ -55,17 +54,6 @@ describe("normalizeSearchOptions", () =>
 	{
 		const options = normalizeSearchOptions({ pattern: "*", limit: 5, format: EnumOutputFormat.LIST })
 		t.assert.partialDeepStrictEqual(options, { limit: 5, format: EnumOutputFormat.LIST })
-	})
-})
-
-describe("literalDirectoryPrefix", () =>
-{
-	test("accumulates segments until the first magic segment", (t: test.TestContext) =>
-	{
-		t.assert.strictEqual(literalDirectoryPrefix("src/**/*.ts"), "src")
-		t.assert.strictEqual(literalDirectoryPrefix("**/*.ts"), "")
-		t.assert.strictEqual(literalDirectoryPrefix("src/deep/file.ts"), "src/deep/file.ts")
-		t.assert.strictEqual(literalDirectoryPrefix("src\\**\\*"), "src")
 	})
 })
 
@@ -119,6 +107,50 @@ describe("assertPatternPrefixesSearchable", () =>
 	{
 		t.assert.doesNotThrow(
 			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["**/*.ts"], false, []),
+		)
+	})
+
+	test("intercepts an excluded base directory resolved from the pattern parent", (t: test.TestContext) =>
+	{
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["dist/**"], false, ["dist"]),
+			/Search path is ignored: dist \(the directory matches an exclude pattern\)/,
+		)
+	})
+
+	test("resolves compound pattern parents for extglob and braces", (t: test.TestContext) =>
+	{
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["path/!(x)/**"], false, ["path"]),
+			/Search path is ignored: path/,
+		)
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["path/{a,b}/*.ts"], false, ["path"]),
+			/Search path is ignored: path/,
+		)
+	})
+
+	test("intercepts hidden entries named directly by a magic-less pattern", (t: test.TestContext) =>
+	{
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["foo/.bar"], false, []),
+			/Search path is ignored: foo\/\.bar \(the directory is hidden/,
+		)
+	})
+
+	test("intercepts hidden directories inside magic path segments", (t: test.TestContext) =>
+	{
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["**/.cache/**"], false, []),
+			/is hidden; pass hidden: true/,
+		)
+	})
+
+	test("intercepts a magic-less pattern pointing at an excluded entry", (t: test.TestContext) =>
+	{
+		t.assert.throws(
+			() => assertPatternPrefixesSearchable("/project", "/project", ".", ["src/deep/file.ts"], false, ["src/deep/file.ts"]),
+			/Search path is ignored: src\/deep\/file\.ts/,
 		)
 	})
 })
