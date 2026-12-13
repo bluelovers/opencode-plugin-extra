@@ -24,7 +24,6 @@ import {
 import {
 	IMyGlobInput,
 	INormalizeSearchOptions,
-	ISearchOptions,
 	MyGlobInputSchema,
 	MyGlobOutputSchema,
 } from './myglob/schema.js'
@@ -99,7 +98,7 @@ const IGNORE_PATTERN_HIDDEN = "**/.*"
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(root: string, options: ISearchOptions): AsyncGenerator<Entry>
+async function* search(root: string, options: INormalizeSearchOptions): AsyncGenerator<Entry>
 {
 	const { pattern, exclude, hidden, follow, deep } = options
 	try
@@ -497,7 +496,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyGlobTool =>
 			 */
 			const found: string[] = []
 			let truncated = false
-			for await (const absolute of search(root, options as ISearchOptions))
+			for await (const absolute of search(root, options))
 			{
 				/** 已收滿上限：再取得一項即代表尚有符合項目，停止消費以保留串流的提前結束效益 */
 				if (found.length >= options.limit)
