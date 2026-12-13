@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { describe, test } from "node:test"
 import type { IPermissionRule } from "../lib/effective-value/effective-value.js"
-import { EnumRejectionTrigger, formatRejectionMessage, MESSAGE_TEXT } from "../lib/output-format.js"
+import { formatRejectionMessage, MESSAGE_TEXT } from "../lib/output-format.js"
+import { EnumRejectionTrigger } from '../lib/types/opencode-permission';
 
 const DENY_RULES: readonly IPermissionRule[] = [
 	{ action: "glob", resource: "*/node_modules*", effect: "deny" },

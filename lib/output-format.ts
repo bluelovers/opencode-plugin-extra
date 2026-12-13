@@ -4,23 +4,7 @@
  * 輸出完全由輸入決定，供快照測試 (Snapshot Test) 直接比對。
  */
 import path from "node:path"
-import type { IPermissionRule } from "./effective-value/effective-value.js"
-
-/**
- * 拒絕觸發狀態 (Rejection Trigger)：
- * 指出 `permission.assert` 的拒絕由哪種權限評估效果 (Permission Effect) 觸發。
- *
- * `ASK` / `DENY` 沿用權限系統的效果詞彙；`UNKNOWN` 用於評估觀察缺席時的回報。
- */
-export enum EnumRejectionTrigger
-{
-	/** 使用者在 ask 提示上拒絕 */
-	ASK = "ask",
-	/** deny 規則直接命中 */
-	DENY = "deny",
-	/** 無可對照的評估觀察 (Permission Observation) */
-	UNKNOWN = "unknown",
-}
+import { EnumRejectionTrigger, IRejectionMessageInput } from '@/types/opencode-permission';
 
 /**
  * 輸出格式 (Output Format)：控制回傳文字 (Content) 的排列方式。
@@ -73,25 +57,6 @@ export const MESSAGE_TEXT =
 			`(Results are truncated: showing first ${count} results. Consider using a more specific path or pattern.)`,
 	},
 } as const
-
-/** 拒絕訊息輸入 (Rejection Message Input)：權限拒絕的各項事實，由呼叫端收斂後交給純函式組裝 */
-export interface IRejectionMessageInput
-{
-	/** 拒絕觸發狀態 (Rejection Trigger) */
-	readonly trigger: EnumRejectionTrigger
-	/** 被評估的動作 (Action) */
-	readonly action: string
-	/** 被評估的資源 (Resource) */
-	readonly resources: readonly string[]
-	/** 收斂出的命中規則 (Matched Rule) */
-	readonly rules: readonly IPermissionRule[]
-	/** 拒絕原因 (Reason)；deny 的 `BlockedError` 提供 */
-	readonly reason?: string
-	/** 使用者在 ask 提示上輸入的回饋 (Feedback) */
-	readonly feedback?: string
-	/** 權限評估效果 (Effect) */
-	readonly effective: string
-}
 
 /**
  * 組裝權限拒絕訊息 (Rejection Message)：
