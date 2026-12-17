@@ -1318,7 +1318,9 @@ function registerToolAuto(editor, definition, ctx) {
   editor.add(_disableCodemode(definition));
   switch (name) {
     case EnumMyToolName.MyGlob:
-      const builtinName = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob];
+    case EnumMyToolName.MyRead:
+    case EnumMyToolName.MyGrep:
+      const builtinName = MY_TOOL_TO_BUILTIN[name];
       if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, builtinName)) {
         editor.add(overrideOpenCodeToolDefinition(definition, definition => {
           return _disableCodemode({
@@ -1388,6 +1390,7 @@ function registerPlugin(pluginID) {
     }
   });
 }
+
 var index = /*#__PURE__*/registerPlugin();
 
 exports.PLUGIN_ID = PLUGIN_ID;

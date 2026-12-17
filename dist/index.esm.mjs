@@ -1,42 +1,42 @@
 import { Plugin as e } from "@opencode/plugin";
 
-import { globStream as t } from "fast-glob";
+import t, { globStream as n } from "fast-glob";
 
-import { stat as n, readFile as o, readdir as r } from "node:fs/promises";
+import { stat as o, readFile as r, readdir as i } from "node:fs/promises";
 
-import i from "upath2";
+import s from "upath2";
 
-import s, { sep as a } from "node:path";
+import a, { sep as c } from "node:path";
 
-import { Schema as c } from "effect";
+import { Schema as l } from "effect";
 
-import l from "glob-parent";
+import u from "glob-parent";
 
-import u from "picomatch";
+import d from "picomatch";
 
-import { Tool as d } from "@opencode/schema/tool";
+import { Tool as f } from "@opencode/schema/tool";
 
-import { parseJSONC as f } from "jsonc-handler";
+import { parseJSONC as p } from "jsonc-handler";
 
-import p from "node:os";
+import h from "node:os";
 
-const h = "external_directory";
+const m = "external_directory";
 
-let m = /*#__PURE__*/ function(e) {
+let g = /*#__PURE__*/ function(e) {
   return e.Glob = "glob", e.Read = "read", e.Grep = "grep", e;
 }({});
 
-const g = "opc-arise";
+const y = "opc-arise";
 
-let y = /*#__PURE__*/ function(e) {
+let v = /*#__PURE__*/ function(e) {
   return e.MyGlob = "myglob", e.MyRead = "myread", e.MyGrep = "mygrep", e;
 }({});
 
-const v = {
-  [y.MyGlob]: m.Glob,
-  [y.MyRead]: m.Read,
-  [y.MyGrep]: m.Grep
-}, w = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), b = {
+const w = {
+  [v.MyGlob]: g.Glob,
+  [v.MyRead]: g.Read,
+  [v.MyGrep]: g.Grep
+}, b = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), S = {
   allow: 0,
   ask: 1,
   deny: 2
@@ -115,7 +115,7 @@ function effectivePermission(e, t, n, o) {
     verdicts: []
   };
   const r = function ignoresPermissionCase(e, t) {
-    return void 0 !== (null == t ? void 0 : t.caseInsensitive) ? t.caseInsensitive : w.has(e) ? "win32" === process.platform || "darwin" === process.platform : "win32" === process.platform;
+    return void 0 !== (null == t ? void 0 : t.caseInsensitive) ? t.caseInsensitive : b.has(e) ? "win32" === process.platform || "darwin" === process.platform : "win32" === process.platform;
   }(t, o), i = n.map(n => function evaluateResource(e, t, n, o) {
     var r, i, s;
     const a = [ ...(null !== (r = e.agent) && void 0 !== r ? r : []).map(e => [ e, "agent" ]), ...(null !== (i = e.config) && void 0 !== i ? i : []).map(e => [ e, "config" ]), ...(null !== (s = e.session) && void 0 !== s ? s : []).map(e => [ e, "session" ]) ];
@@ -149,7 +149,7 @@ function effectivePermission(e, t, n, o) {
     };
   }(e, t, n, r));
   let s = "allow";
-  for (const e of i) b[e.effect] > b[s] && (s = e.effect);
+  for (const e of i) S[e.effect] > S[s] && (s = e.effect);
   return {
     effect: s,
     verdicts: i
@@ -161,18 +161,18 @@ function formatPermissionVerdict(e) {
   return `${e.resource} -> ${e.effect} (${null !== (t = e.layer) && void 0 !== t ? t : "default"})` + (e.rule ? ` ${JSON.stringify(e.rule)}` : "");
 }
 
-let S = /*#__PURE__*/ function(e) {
+let x = /*#__PURE__*/ function(e) {
   return e.ASK = "ask", e.DENY = "deny", e.UNKNOWN = "unknown", e;
-}({}), x = /*#__PURE__*/ function(e) {
+}({}), $ = /*#__PURE__*/ function(e) {
   return e.REPORT = "report", e.LIST = "list", e;
 }({});
 
-const toPosixRelative = (e, t) => s.relative(e, t).split(s.sep).join("/"), $ = {
+const toPosixRelative = (e, t) => a.relative(e, t).split(a.sep).join("/"), E = {
   rejection: {
     headline: {
-      [S.ASK]: "permission ask rejected.",
-      [S.DENY]: "denied by rule.",
-      [S.UNKNOWN]: "permission not allowed."
+      [x.ASK]: "permission ask rejected.",
+      [x.DENY]: "denied by rule.",
+      [x.UNKNOWN]: "permission not allowed."
     },
     action: "action",
     resources: "resources",
@@ -190,47 +190,47 @@ const toPosixRelative = (e, t) => s.relative(e, t).split(s.sep).join("/"), $ = {
     truncated: e => `(Results are truncated: showing first ${e} results. Consider using a more specific path or pattern.)`
   }
 }, formatRejectionMessage = e => {
-  const t = [ $.rejection.headline[e.trigger], `${$.rejection.action}: ${e.action}`, `${$.rejection.resources}: ${JSON.stringify(e.resources)}` ];
-  return e.trigger === S.DENY && (e.rules.length > 0 && t.push(`${$.rejection.rules}: ${JSON.stringify(e.rules)}`), 
-  e.reason && t.push(`${$.rejection.reason}: ${e.reason}`)), e.feedback && t.push(`${$.rejection.feedback}: ${e.feedback}`), 
-  e.trigger === S.UNKNOWN && t.push(`${$.rejection.effective}: ${e.effective}`), t.join("\n");
-}, E = /*#__PURE__*/ c.Struct({
-  pattern: /*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
+  const t = [ E.rejection.headline[e.trigger], `${E.rejection.action}: ${e.action}`, `${E.rejection.resources}: ${JSON.stringify(e.resources)}` ];
+  return e.trigger === x.DENY && (e.rules.length > 0 && t.push(`${E.rejection.rules}: ${JSON.stringify(e.rules)}`), 
+  e.reason && t.push(`${E.rejection.reason}: ${e.reason}`)), e.feedback && t.push(`${E.rejection.feedback}: ${e.feedback}`), 
+  e.trigger === x.UNKNOWN && t.push(`${E.rejection.effective}: ${e.effective}`), t.join("\n");
+}, R = /*#__PURE__*/ l.Struct({
+  pattern: /*#__PURE__*/ l.Union([ /*#__PURE__*/ l.String.annotate({
     description: "Glob pattern to match files against"
-  }), /*#__PURE__*/ c.Array(c.String).annotate({
+  }), /*#__PURE__*/ l.Array(l.String).annotate({
     description: "Glob patterns to match files against; a path matching any pattern is matched."
   }) ]),
-  exclude: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
+  exclude: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Union([ /*#__PURE__*/ l.String.annotate({
     description: "Glob pattern to exclude from the results"
-  }), /*#__PURE__*/ c.Array(c.String).annotate({
+  }), /*#__PURE__*/ l.Array(l.String).annotate({
     description: "Glob patterns to exclude from the results; a path matching any pattern is excluded."
   }) ])),
-  path: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.String.annotate({
+  path: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.String.annotate({
     description: "Directory to search. Defaults to the current working directory."
   })),
-  hidden: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  hidden: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Include hidden files and directories (default: false)."
   })),
-  follow: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  follow: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Follow symbolic links (default: false)."
   })),
-  showDirectories: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  showDirectories: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Include directories in the results (default: false)."
   })),
-  noShowFiles: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  noShowFiles: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Exclude files from the results (default: false)."
   })),
-  limit: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
+  limit: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Number.annotate({
     description: "Maximum number of matching files to return (default: 100)"
   })),
-  deep: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
+  deep: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Number.annotate({
     description: "Maximum directory depth to search relative to the start directory; invalid values fall back to the default (unlimited)."
   })),
-  format: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Literals([ x.REPORT, x.LIST ]).annotate({
-    description: `Result text format: "${x.REPORT}" (search directory, separator, relative paths, total; default) or "${x.LIST}" (absolute paths, one per line).`
+  format: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Literals([ $.REPORT, $.LIST ]).annotate({
+    description: `Result text format: "${$.REPORT}" (search directory, separator, relative paths, total; default) or "${$.LIST}" (absolute paths, one per line).`
   }))
-}), R = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-  path: c.String
+}), k = /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+  path: l.String
 })), resolveIntegerOption = (e, t) => "number" == typeof e && Number.isFinite(e) && t(e) ? Math.floor(e) : void 0, resolveLimit = e => {
   var t;
   return null !== (t = resolveIntegerOption(e, e => e > 0)) && void 0 !== t ? t : 100;
@@ -248,51 +248,51 @@ const toPosixRelative = (e, t) => s.relative(e, t).split(s.sep).join("/"), $ = {
       return;
     }
   })(e)) && void 0 !== t ? t : [ e ] : Array.isArray(e) ? filterStringItems(e) : [];
-}, createGlobMatcher = e => u(e, {
+}, createGlobMatcher = e => d(e, {
   dot: !0,
   nonegate: !0
 });
 
-let k = /*#__PURE__*/ function(e) {
+let A = /*#__PURE__*/ function(e) {
   return e.VCS = "vcs", e.HIDDEN = "hidden", e.EXCLUDE = "exclude", e;
 }({});
 
-const A = "**/.git/**", D = "**/.*", N = {
-  [k.VCS]: "the .git directory is always excluded",
-  [k.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
-  [k.EXCLUDE]: "the directory matches an exclude pattern"
+const D = "**/.git/**", N = "**/.*", j = {
+  [A.VCS]: "the .git directory is always excluded",
+  [A.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
+  [A.EXCLUDE]: "the directory matches an exclude pattern"
 }, ignoreReasonOf = (e, t, n, o, r) => {
   const i = toPosixRelative(e, n).split("/");
-  if (i.some(e => ".git" === e)) return k.VCS;
-  if (!o && i.some(e => e.startsWith(".") && "." !== e && ".." !== e)) return k.HIDDEN;
+  if (i.some(e => ".git" === e)) return A.VCS;
+  if (!o && i.some(e => e.startsWith(".") && "." !== e && ".." !== e)) return A.HIDDEN;
   if (r.length > 0) {
     const e = toPosixRelative(t, n);
     if (r.some(t => {
       const n = createGlobMatcher(t);
       return n(e) || n(`${e}/**`);
-    })) return k.EXCLUDE;
+    })) return A.EXCLUDE;
   }
-}, patternIgnoreVerdict = (e, t, n, o, r, s) => {
-  const labelOf = e => i.isAbsolute(e) || "." === n ? e : `${n}/${e}`, a = l(o);
+}, patternIgnoreVerdict = (e, t, n, o, r, i) => {
+  const labelOf = e => s.isAbsolute(e) || "." === n ? e : `${n}/${e}`, a = u(o);
   if ("." !== a && "/" !== a) {
-    const n = ignoreReasonOf(e, t, i.resolve(t, a), r, s);
+    const n = ignoreReasonOf(e, t, s.resolve(t, a), r, i);
     if (n) return {
       pattern: o,
       reason: n,
       label: labelOf(a)
     };
   }
-  const c = ignoreReasonOf(e, t, i.resolve(t, o), r, s);
+  const c = ignoreReasonOf(e, t, s.resolve(t, o), r, i);
   if (c) return {
     pattern: o,
     reason: c,
     label: labelOf(o)
   };
-}, resolveFormat = e => e === x.LIST ? x.LIST : x.REPORT, j = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-  path: c.String
+}, resolveFormat = e => e === $.LIST ? $.LIST : $.REPORT, I = /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+  path: l.String
 })), isOutsideLocation = (e, t) => {
-  const n = i.relative(t, e);
-  return "" !== n && (n.startsWith("..") || i.isAbsolute(n));
+  const n = s.relative(t, e);
+  return "" !== n && (n.startsWith("..") || s.isAbsolute(n));
 }, ruleMatches = (e, t, n) => {
   if (e.action !== t && "*" !== e.action) return !1;
   const o = createGlobMatcher(e.resource);
@@ -329,12 +329,12 @@ const A = "**/.git/**", D = "**/.*", N = {
           message: e.message,
           feedback: "string" == typeof n.feedback ? n.feedback : void 0
         };
-      })(t), u = (null == n ? void 0 : n.effect) === S.ASK ? S.ASK : (null == n ? void 0 : n.effect) === S.DENY ? S.DENY : l.feedback ? S.ASK : l.rules.length > 0 ? S.DENY : S.UNKNOWN, f = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
+      })(t), u = (null == n ? void 0 : n.effect) === x.ASK ? x.ASK : (null == n ? void 0 : n.effect) === x.DENY ? x.DENY : l.feedback ? x.ASK : l.rules.length > 0 ? x.DENY : x.UNKNOWN, d = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
         sessionID: i.sessionID
-      })), p = [ ...null !== (s = f.agent) && void 0 !== s ? s : [], ...null !== (a = f.session) && void 0 !== a ? a : [] ], h = effectivePermission(f, o, r), m = h.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
+      })), p = [ ...null !== (s = d.agent) && void 0 !== s ? s : [], ...null !== (a = d.session) && void 0 !== a ? a : [] ], h = effectivePermission(d, o, r), m = h.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
       let g = l.rules.filter(e => ruleMatches(e, o, r));
       return 0 === g.length && (g = p.filter(e => ruleMatches(e, o, r))), 0 === g.length && (g = m), 
-      0 === g.length && (g = l.rules), new d.Error({
+      0 === g.length && (g = l.rules), new f.Error({
         message: formatRejectionMessage({
           trigger: u,
           action: o,
@@ -362,36 +362,36 @@ function _disableCodemode(e) {
   return e.options.codemode = !1, e;
 }
 
-const I = /*#__PURE__*/ c.Struct({
-  pattern: /*#__PURE__*/ c.String.annotate({
+const M = /*#__PURE__*/ l.Struct({
+  pattern: /*#__PURE__*/ l.String.annotate({
     description: "Regular expression or literal text matching"
   }),
-  path: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
+  path: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Union([ /*#__PURE__*/ l.String.annotate({
     description: "File or directory path to search. Defaults to the current working directory."
-  }), /*#__PURE__*/ c.Array(c.String).annotate({
+  }), /*#__PURE__*/ l.Array(l.String).annotate({
     description: "File or directory paths to search; each path is searched independently."
   }) ])),
-  include: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.String.annotate({
+  include: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.String.annotate({
     description: 'Glob pattern to filter files (e.g. "*.ts" or "*.{ts,tsx}").'
   })),
-  exclude: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
+  exclude: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Union([ /*#__PURE__*/ l.String.annotate({
     description: "Glob pattern to exclude from the results"
-  }), /*#__PURE__*/ c.Array(c.String).annotate({
+  }), /*#__PURE__*/ l.Array(l.String).annotate({
     description: "Glob patterns to exclude from the results; a path matching any pattern is excluded."
   }) ])),
-  literal: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  literal: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Treat pattern as exact text instead of a regular expression (default: false)."
   })),
-  caseSensitive: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Boolean.annotate({
+  caseSensitive: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Boolean.annotate({
     description: "Case-sensitive matching (default: true)."
   })),
-  limit: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
+  limit: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Number.annotate({
     description: "Maximum number of matching lines to return (default: 100)"
   }))
-}), P = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-  path: c.String,
-  line: c.Number,
-  text: c.String
+}), P = /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+  path: l.String,
+  line: l.Number,
+  text: l.String
 }));
 
 async function* discoverGrepFiles(e, n) {
@@ -400,36 +400,36 @@ async function* discoverGrepFiles(e, n) {
     absolute: !0,
     dot: !1,
     suppressErrors: !0,
-    ignore: [ A, D, ...n ],
+    ignore: [ D, N, ...n ],
     unique: !0,
     onlyFiles: !0
-  }, r = t("**/*", o);
+  }, r = t.globStream("**/*", o);
   for await (const e of r) yield e;
 }
 
 const formatGrepContent = (e, t, n) => {
   const o = [];
-  if (0 === e.length) o.push($.search.noMatches); else {
+  if (0 === e.length) o.push(E.search.noMatches); else {
     let t;
-    o.push($.search.found(e.length));
-    for (const n of e) n.path !== t && (t = n.path, o.push(n.path.split("/").join(a), $.search.separator)), 
+    o.push(E.search.found(e.length));
+    for (const n of e) n.path !== t && (t = n.path, o.push(n.path.split("/").join(c), E.search.separator)), 
     o.push(`Line ${n.line}: ${n.text}`);
   }
-  return t && o.push("", $.search.truncated(e.length)), n.length > 0 && o.push(`[Ignored paths (invalid): ${n.map(e => `${e.pattern} (${N[e.reason]})`).join(", ")}]`), 
+  return t && o.push("", E.search.truncated(e.length)), n.length > 0 && o.push(`[Ignored paths (invalid): ${n.map(e => `${e.pattern} (${j[e.reason]})`).join(", ")}]`), 
   o.join("\n");
-}, L = /*#__PURE__*/ c.Struct({
-  path: /*#__PURE__*/ c.String.annotate({
+}, L = /*#__PURE__*/ l.Struct({
+  path: /*#__PURE__*/ l.String.annotate({
     description: "File or directory path to read."
   }),
-  offset: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
+  offset: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Number.annotate({
     description: "Line number to start reading from (default: 1)."
   })),
-  limit: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
+  limit: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Number.annotate({
     description: "Maximum number of lines to read (defaults to and capped at 2000)."
   }))
-}), M = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-  line: c.Number,
-  content: c.String
+}), F = /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+  line: l.Number,
+  content: l.String
 })), formatFileContent = (e, t, n, o) => {
   const r = [ `Read file ${e}, lines ${t}-${n.length > 0 ? t + n.length - 1 : t - 1}` ];
   return void 0 !== o.pastEndLines && r.push(`(offset is past the end; the file has ${o.pastEndLines} lines)`), 
@@ -439,56 +439,56 @@ const formatGrepContent = (e, t, n) => {
   const r = [ `Read directory ${e}, entries ${t}-${n.length > 0 ? t + n.length - 1 : t - 1}`, ...n ];
   return void 0 !== o && r.push(`[Output truncated. Continue reading with offset: ${o}]`), 
   r.join("\n");
-}, F = [ "opencode.json", "opencode.jsonc" ], G = [ "permissions", "policies" ], T = /*#__PURE__*/ c.Struct({
-  key: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.String.annotate({
+}, G = [ "opencode.json", "opencode.jsonc" ], T = [ "permissions", "policies" ], O = /*#__PURE__*/ l.Struct({
+  key: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.String.annotate({
     description: "Single top-level configuration key to resolve."
   })),
-  keys: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Array(c.String).annotate({
+  keys: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Array(l.String).annotate({
     description: "Top-level keys to resolve. Defaults to permissions and policies."
   })),
-  action: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.String.annotate({
+  action: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.String.annotate({
     description: 'Permission action to evaluate, for example "glob" or "edit".'
   })),
-  resources: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Array(c.String).annotate({
+  resources: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.Array(l.String).annotate({
     description: 'Resources evaluated against the action. Defaults to ["*"].'
   })),
-  agent: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.String.annotate({
+  agent: /*#__PURE__*/ l.optional(/*#__PURE__*/ l.String.annotate({
     description: "Agent id whose permission rules are used. Defaults to the current session agent."
   }))
-}), O = /*#__PURE__*/ c.Struct({
-  sources: /*#__PURE__*/ c.Array(c.String),
-  documents: c.Number,
-  topLevel: /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-    key: c.String,
-    value: c.String
+}), C = /*#__PURE__*/ l.Struct({
+  sources: /*#__PURE__*/ l.Array(l.String),
+  documents: l.Number,
+  topLevel: /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+    key: l.String,
+    value: l.String
   })),
-  configuredRules: /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-    action: c.String,
-    resource: c.String,
-    effect: c.String
+  configuredRules: /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+    action: l.String,
+    resource: l.String,
+    effect: l.String
   })),
-  policyCount: c.Number,
-  permissionEffect: c.String,
-  permission: /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
-    resource: c.String,
-    effect: c.String,
-    rule: c.String,
-    layer: c.String
+  policyCount: l.Number,
+  permissionEffect: l.String,
+  permission: /*#__PURE__*/ l.Array(/*#__PURE__*/ l.Struct({
+    resource: l.String,
+    effect: l.String,
+    rule: l.String,
+    layer: l.String
   })),
-  notes: /*#__PURE__*/ c.Array(c.String)
+  notes: /*#__PURE__*/ l.Array(l.String)
 }), readConfigSource = async e => {
   const t = await (async e => {
     let t;
-    for (const o of F) {
-      const r = s.join(e, o), i = await n(r).catch(() => {});
+    for (const n of G) {
+      const r = a.join(e, n), i = await o(r).catch(() => {});
       null != i && i.isFile() && (t = r);
     }
     return t;
   })(e);
   if (!t) return;
-  const r = await o(t, "utf8").catch(() => {});
-  if (!r) return;
-  const i = f(r);
+  const n = await r(t, "utf8").catch(() => {});
+  if (!n) return;
+  const i = p(n);
   return "object" == typeof i && i && !Array.isArray(i) ? {
     entry: {
       type: "document",
@@ -501,8 +501,11 @@ const formatGrepContent = (e, t, n) => {
 
 function registerToolAuto(e, t, n) {
   const o = n.options, r = t.name;
-  if (e.add(_disableCodemode(t)), r === y.MyGlob) {
-    const n = v[y.MyGlob];
+  switch (e.add(_disableCodemode(t)), r) {
+   case v.MyGlob:
+   case v.MyRead:
+   case v.MyGrep:
+    const n = w[r];
     (function shouldReplaceBuiltInTool(e, t) {
       return !0 === e || "object" == typeof e && !0 === e[t];
     })(o.replaceBuiltInTool, n) && e.add(function overrideOpenCodeToolDefinition(e, t) {
@@ -517,27 +520,27 @@ function registerToolAuto(e, t, n) {
   }
 }
 
-function registerPlugin(a) {
+function registerPlugin(t) {
   return e.define({
-    id: null != a ? a : g,
+    id: null != t ? t : y,
     async setup(e) {
-      var a;
-      if ((null !== (a = e.options) && void 0 !== a ? a : {}).disable) return async () => {};
+      var t;
+      if ((null !== (t = e.options) && void 0 !== t ? t : {}).disable) return async () => {};
       const {definition: c, observations: l} = (e => {
-        const o = new Map, r = createPermissionAuthorizer(e, o);
+        const t = new Map, r = createPermissionAuthorizer(e, t);
         return {
           definition: {
-            name: y.MyGlob,
+            name: v.MyGlob,
             description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
             options: {
-              permission: m.Glob,
+              permission: g.Glob,
               codemode: {
-                output: j
+                output: I
               }
             },
-            input: E,
-            output: R,
-            execute: async (o, a) => {
+            input: R,
+            output: k,
+            execute: async (t, i) => {
               const c = (e => {
                 var t, n, o, r;
                 const {path: i, ...s} = e, a = "undefined" === i || "null" === i ? void 0 : i;
@@ -555,17 +558,17 @@ function registerPlugin(a) {
                   format: resolveFormat(e.format)
                 };
                 var c;
-              })(o), l = c.path;
+              })(t), l = c.path;
               (e => {
                 if (0 === e.length) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
-                if (e.length > 1 && e.some(e => i.isAbsolute(e))) throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
+                if (e.length > 1 && e.some(e => s.isAbsolute(e))) throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
               })(c.pattern);
-              const u = i.resolve(e.location.directory, l), d = await n(u).catch(() => null);
+              const u = s.resolve(e.location.directory, l), d = await o(u).catch(() => null);
               if (!d) throw new Error(`Search path does not exist: ${l}`);
               if (!d.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
               ((e, t, n, o, r, i) => {
                 const s = ignoreReasonOf(e, t, n, r, i);
-                if (s) throw new Error(`Search path is ignored: ${o} (${N[s]})`);
+                if (s) throw new Error(`Search path is ignored: ${o} (${j[s]})`);
               })(e.location.directory, u, u, l, c.hidden, c.exclude);
               const {searchable: f, ignored: p} = ((e, t, n, o, r, i) => {
                 const s = [], a = [];
@@ -575,13 +578,13 @@ function registerPlugin(a) {
                 }
                 if (0 === s.length && a.length > 0) {
                   const e = a[0];
-                  throw new Error(`Search path is ignored: ${e.label} (${N[e.reason]})`);
+                  throw new Error(`Search path is ignored: ${e.label} (${j[e.reason]})`);
                 }
                 return {
                   searchable: s,
                   ignored: a
                 };
-              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...f, l ], y = {
+              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), h = [ ...f, l ], y = {
                 root: l,
                 path: c.path,
                 hidden: c.hidden,
@@ -589,14 +592,14 @@ function registerPlugin(a) {
                 limit: c.limit
               };
               isOutsideLocation(u, e.location.directory) && await r({
-                context: a,
-                action: h,
-                resources: [ u.split(i.sep).join("/") ],
+                context: i,
+                action: m,
+                resources: [ u.split(s.sep).join("/") ],
                 metadata: y
               }), await r({
-                context: a,
-                action: m.Glob,
-                resources: g,
+                context: i,
+                action: g.Glob,
+                resources: h,
                 save: [ "*" ],
                 metadata: y
               });
@@ -614,8 +617,8 @@ function registerPlugin(a) {
                   found: n.sort(),
                   truncated: o
                 };
-              })(async function* search(e, n) {
-                const {pattern: o, exclude: r, hidden: i, follow: s, deep: a} = n;
+              })(async function* search(e, t) {
+                const {pattern: o, exclude: r, hidden: i, follow: s, deep: a} = t;
                 try {
                   let c = {
                     cwd: e,
@@ -624,12 +627,12 @@ function registerPlugin(a) {
                     followSymbolicLinks: s,
                     suppressErrors: !0,
                     objectMode: !0,
-                    ignore: [ A, ...i ? [] : [ D ], ...r ],
+                    ignore: [ D, ...i ? [] : [ N ], ...r ],
                     unique: !0,
                     markDirectories: !0
                   };
-                  "number" == typeof a && (c.deep = a), n.noShowFiles && n.showDirectories ? c.onlyDirectories = !0 : n.noShowFiles || n.showDirectories || (c.onlyFiles = !0);
-                  const l = t(o, c);
+                  "number" == typeof a && (c.deep = a), t.noShowFiles && t.showDirectories ? c.onlyDirectories = !0 : t.noShowFiles || t.showDirectories || (c.onlyFiles = !0);
+                  const l = n(o, c);
                   for await (const e of l) yield e;
                 } catch (e) {
                   throw new Error(`Invalid glob in pattern ${o.join(", ")}: ${String(e)}`);
@@ -640,20 +643,20 @@ function registerPlugin(a) {
               }), c.limit);
               return ((e, t, n, o, r) => {
                 const i = (e => {
-                  const t = e.paths.map(t => toPosixRelative(e.root, t)), n = e.format === x.LIST ? e.paths.map(e => e.split(s.sep).join("/")) : [ e.root.split(s.sep).join("/"), $.search.separator, ...t ];
-                  return e.truncated ? n.push("", $.search.truncated(t.length)) : 0 === t.length ? n.push($.search.noFiles) : e.format !== x.LIST && n.push($.search.total(t.length)), 
+                  const t = e.paths.map(t => toPosixRelative(e.root, t)), n = e.format === $.LIST ? e.paths.map(e => e.split(a.sep).join("/")) : [ e.root.split(a.sep).join("/"), E.search.separator, ...t ];
+                  return e.truncated ? n.push("", E.search.truncated(t.length)) : 0 === t.length ? n.push(E.search.noFiles) : e.format !== $.LIST && n.push(E.search.total(t.length)), 
                   n.join("\n");
                 })({
                   root: t,
                   paths: n.found,
                   truncated: n.truncated,
                   format: o
-                }), a = r.length > 0 ? `${i}\n[Ignored patterns (invalid): ${r.map(e => `${e.pattern} (${N[e.reason]})`).join(", ")}]` : i;
+                }), s = r.length > 0 ? `${i}\n[Ignored patterns (invalid): ${r.map(e => `${e.pattern} (${j[e.reason]})`).join(", ")}]` : i;
                 return {
                   output: n.found.map(t => ({
                     path: toPosixRelative(e, t)
                   })),
-                  content: a,
+                  content: s,
                   metadata: {
                     count: n.found.length,
                     truncated: n.truncated,
@@ -663,20 +666,20 @@ function registerPlugin(a) {
               })(e.location.directory, u, v, c.format, p);
             }
           },
-          observations: o
+          observations: t
         };
       })(e), {definition: u, observations: d} = (e => {
-        const t = new Map, a = createPermissionAuthorizer(e, t), c = {
-          name: y.MyRead,
+        const t = new Map, n = createPermissionAuthorizer(e, t), c = {
+          name: v.MyRead,
           description: "Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.",
           options: {
-            permission: m.Read,
+            permission: g.Read,
             codemode: {
-              output: M
+              output: F
             }
           },
           input: L,
-          output: M,
+          output: F,
           execute: async (t, c) => {
             const l = t;
             if (0 === l.limit) throw new Error("limit must be greater than 0");
@@ -691,22 +694,22 @@ function registerPlugin(a) {
               path: d,
               offset: u.offset,
               limit: u.limit
-            }, p = i.resolve(e.location.directory, d), g = await n(p).catch(() => null);
-            if (!g) throw new Error(`File does not exist: ${d}`);
-            if (isOutsideLocation(p, e.location.directory) && await a({
+            }, p = s.resolve(e.location.directory, d), h = await o(p).catch(() => null);
+            if (!h) throw new Error(`File does not exist: ${d}`);
+            if (isOutsideLocation(p, e.location.directory) && await n({
               context: c,
-              action: h,
-              resources: [ p.split(i.sep).join("/") ],
+              action: m,
+              resources: [ p.split(s.sep).join("/") ],
               metadata: f
-            }), await a({
+            }), await n({
               context: c,
-              action: m.Read,
+              action: g.Read,
               resources: [ d ],
               metadata: f
-            }), g.isDirectory()) {
-              const e = (y = await r(p, {
+            }), h.isDirectory()) {
+              const e = (y = await i(p, {
                 withFileTypes: !0
-              }), [ ...y ].sort((e, t) => e.isDirectory() === t.isDirectory() ? e.name.localeCompare(t.name) : e.isDirectory() ? -1 : 1).map(e => e.isDirectory() ? `${e.name}${s.sep}` : e.name)), {start: t, selected: n, next: o} = ((e, t, n) => {
+              }), [ ...y ].sort((e, t) => e.isDirectory() === t.isDirectory() ? e.name.localeCompare(t.name) : e.isDirectory() ? -1 : 1).map(e => e.isDirectory() ? `${e.name}${a.sep}` : e.name)), {start: t, selected: n, next: o} = ((e, t, n) => {
                 const o = Math.max(1, t), r = ((e, t, n) => e.slice(t - 1, t - 1 + n))(e, o, n);
                 return {
                   start: o,
@@ -761,7 +764,7 @@ function registerPlugin(a) {
             })((e => {
               const t = e.replace(/^\uFEFF/, "").split(/\r?\n/);
               return t.length > 0 && "" === t[t.length - 1] && t.pop(), t;
-            })(await o(p, "utf8")), u.offset, u.limit, d);
+            })(await r(p, "utf8")), u.offset, u.limit, d);
             return {
               output: b.map((e, t) => ({
                 line: v + t,
@@ -785,21 +788,21 @@ function registerPlugin(a) {
           definition: c,
           observations: t
         };
-      })(e), {definition: f, observations: g} = (e => {
-        const t = new Map, r = createPermissionAuthorizer(e, t);
+      })(e), {definition: f, observations: p} = (e => {
+        const t = new Map, n = createPermissionAuthorizer(e, t);
         return {
           definition: {
-            name: y.MyGrep,
+            name: v.MyGrep,
             description: "Search file contents using regular expression or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with path, include or exclude.",
             options: {
-              permission: m.Grep,
+              permission: g.Grep,
               codemode: {
                 output: P
               }
             },
-            input: I,
+            input: M,
             output: P,
-            execute: async (t, s) => {
+            execute: async (t, i) => {
               const a = (e => {
                 var t, n;
                 const o = normalizeStringList(e.path).filter(e => "undefined" !== e && "null" !== e);
@@ -815,35 +818,35 @@ function registerPlugin(a) {
               if (!a.pattern) throw new Error("Invalid pattern: expected a non-empty string.");
               const c = [], l = [], u = [];
               for (const t of a.path) {
-                const o = i.resolve(e.location.directory, t), r = await n(o).catch(() => null);
+                const n = s.resolve(e.location.directory, t), r = await o(n).catch(() => null);
                 if (!r) throw new Error(`Search path does not exist: ${t}`);
-                const s = ignoreReasonOf(e.location.directory, o, o, !1, a.exclude);
-                s ? u.push({
+                const i = ignoreReasonOf(e.location.directory, n, n, !1, a.exclude);
+                i ? u.push({
                   pattern: t,
-                  reason: s,
+                  reason: i,
                   label: t
                 }) : (c.push({
-                  root: o,
+                  root: n,
                   isFile: !r.isDirectory()
                 }), l.push(t));
               }
               if (0 === c.length && u.length > 0) {
                 const e = u[0];
-                throw new Error(`Search path is ignored: ${e.label} (${N[e.reason]})`);
+                throw new Error(`Search path is ignored: ${e.label} (${j[e.reason]})`);
               }
               const d = {
                 path: a.path,
                 limit: a.limit
               };
-              for (const t of c) isOutsideLocation(t.root, e.location.directory) && await r({
-                context: s,
-                action: h,
-                resources: [ t.root.split(i.sep).join("/") ],
+              for (const t of c) isOutsideLocation(t.root, e.location.directory) && await n({
+                context: i,
+                action: m,
+                resources: [ t.root.split(s.sep).join("/") ],
                 metadata: d
               });
-              await r({
-                context: s,
-                action: m.Grep,
+              await n({
+                context: i,
+                action: g.Grep,
                 resources: l,
                 save: [ "*" ],
                 metadata: d
@@ -855,14 +858,14 @@ function registerPlugin(a) {
                   } catch (t) {
                     throw new Error(`Invalid regular expression in pattern ${e}: ${String(t)}`);
                   }
-                })(t.pattern, t.literal, t.caseSensitive), r = t.include ? createGlobMatcher(t.include) : void 0, s = t.exclude.map(e => createGlobMatcher(e)), a = [];
+                })(t.pattern, t.literal, t.caseSensitive), o = t.include ? createGlobMatcher(t.include) : void 0, i = t.exclude.map(e => createGlobMatcher(e)), a = [];
                 let c = !1;
                 const searchFile = async (e, l) => {
                   if (c || !((e, t) => {
-                    const n = ((e, t) => e.isFile ? i.basename(t) : toPosixRelative(e.root, t))(e, t), o = i.basename(t);
-                    return !(r && !r(n) && !r(o) || s.some(e => e(n) || e(o)));
+                    const n = ((e, t) => e.isFile ? s.basename(t) : toPosixRelative(e.root, t))(e, t), r = s.basename(t);
+                    return !(o && !o(n) && !o(r) || i.some(e => e(n) || e(r)));
                   })(e, l)) return;
-                  const u = await o(l, "utf8").catch(() => null);
+                  const u = await r(l, "utf8").catch(() => null);
                   if (null === u || u.includes("\0")) return;
                   const d = u.split(/\r?\n/);
                   for (let e = 0; e < d.length; e++) if (n.test(d[e])) {
@@ -901,14 +904,14 @@ function registerPlugin(a) {
           },
           observations: t
         };
-      })(e), v = await e.permission.hook("evaluate", e => {
+      })(e), y = await e.permission.hook("evaluate", e => {
         if (!e.source || "tool" !== e.source.type) return;
         const t = String(e.source.id);
-        e.action !== m.Glob && e.action !== h || l.set(t, {
+        e.action !== g.Glob && e.action !== m || l.set(t, {
           effect: e.effect
-        }), e.action !== m.Read && e.action !== h || d.set(t, {
+        }), e.action !== g.Read && e.action !== m || d.set(t, {
           effect: e.effect
-        }), e.action !== m.Grep && e.action !== h || g.set(t, {
+        }), e.action !== g.Grep && e.action !== m || p.set(t, {
           effect: e.effect
         });
       }), w = await e.tool.transform(t => {
@@ -921,14 +924,14 @@ function registerPlugin(a) {
           description: "Report effective configuration values: top-level keys (last defined document wins), policy evaluation order (earliest loaded first), and the permission verdict for an action. Reads only the project and global opencode.json(c) documents.",
           options: {
             codemode: {
-              output: O
+              output: C
             }
           },
-          input: T,
-          output: O,
+          input: O,
+          output: C,
           execute: async (t, n) => {
-            var o, r, i, a, c, l;
-            const u = t, d = null !== (o = u.keys) && void 0 !== o ? o : u.key ? [ u.key ] : G, f = null !== (r = process.env.OPENCODE_CONFIG_DIR) && void 0 !== r ? r : s.join(p.homedir(), ".config", "opencode"), h = e.location.directory, m = f === h ? [ h ] : [ f, h ], g = await (async e => {
+            var o, r, i, s, c, l;
+            const u = t, d = null !== (o = u.keys) && void 0 !== o ? o : u.key ? [ u.key ] : T, f = null !== (r = process.env.OPENCODE_CONFIG_DIR) && void 0 !== r ? r : a.join(h.homedir(), ".config", "opencode"), p = e.location.directory, m = f === p ? [ p ] : [ f, p ], g = await (async e => {
               const t = [], n = [], o = [];
               for (const r of e) {
                 let e;
@@ -973,7 +976,7 @@ function registerPlugin(a) {
                 key: e,
                 value: void 0 === t ? "undefined" : JSON.stringify(t)
               };
-            }), E = null !== (a = u.resources) && void 0 !== a ? a : [ "*" ], R = u.action ? effectivePermission(x, u.action, E) : void 0, k = null !== (c = null == R ? void 0 : R.effect) && void 0 !== c ? c : "none", A = (null !== (l = null == R ? void 0 : R.verdicts) && void 0 !== l ? l : []).map(e => {
+            }), E = null !== (s = u.resources) && void 0 !== s ? s : [ "*" ], R = u.action ? effectivePermission(x, u.action, E) : void 0, k = null !== (c = null == R ? void 0 : R.effect) && void 0 !== c ? c : "none", A = (null !== (l = null == R ? void 0 : R.verdicts) && void 0 !== l ? l : []).map(e => {
               var t;
               return {
                 resource: e.resource,
@@ -1021,13 +1024,13 @@ function registerPlugin(a) {
         }))(e));
       });
       return async () => {
-        await w.dispose(), await v.dispose();
+        await w.dispose(), await y.dispose();
       };
     }
   });
 }
 
-var C = /*#__PURE__*/ registerPlugin();
+var K = /*#__PURE__*/ registerPlugin();
 
-export { g as PLUGIN_ID, C as default, registerPlugin };
+export { y as PLUGIN_ID, K as default, registerPlugin };
 //# sourceMappingURL=index.esm.mjs.map

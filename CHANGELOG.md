@@ -3,6 +3,102 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.4](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.3...opc-arise@1.0.4) (2026-12-17)
+
+
+### BREAKING CHANGES
+
+* **tool:** 強化樣式清單解析邏輯以支援 JSON 字串格式
+
+
+
+### 🐛　Bug Fixes
+
+* **opencode:** 在註冊 Arise 命名空間工具時強制禁用 codemode ([dc0d1b9](https://github.com/bluelovers/opencode-plugin-extra/commit/dc0d1b95c5b21b15b06ec88b4d2d168cedb83e96))
+* **opencode:** 確保替換內建工具時禁用 codemode 以維持行為一致 ([eab35b6](https://github.com/bluelovers/opencode-plugin-extra/commit/eab35b61d27d654b3ebe978310e84b1e215c459f)), closes [#69003](https://github.com/bluelovers/opencode-plugin-extra/issues/69003)
+* **tool:** 為 effective-value 工具結果增加型別約束 ([30d842b](https://github.com/bluelovers/opencode-plugin-extra/commit/30d842b23661017e64f2d94a2f5515dbb4696497))
+* **tool:** 強化樣式清單解析邏輯以支援 JSON 字串格式 ([e8b5bb7](https://github.com/bluelovers/opencode-plugin-extra/commit/e8b5bb77d8834c9c98025e9b2325054fd287561c))
+
+
+### ✨　Features
+
+* **api:** 建立套件進入點並優化匯出結構 ([53cb5dc](https://github.com/bluelovers/opencode-plugin-extra/commit/53cb5dc0166a4b17c8c900c2f6df23247c2267b5))
+* **myglob:** 實作樣式忽略判定機制並優化搜尋流程 ([1abd95c](https://github.com/bluelovers/opencode-plugin-extra/commit/1abd95cfff5f0e83137c13a817fed6a0421c2775))
+* **myread:** 抽離分頁邏輯至獨立模組並新增單元測試 ([425e233](https://github.com/bluelovers/opencode-plugin-extra/commit/425e23318be26e33fe6bb881d3b9ad7d76bead5a))
+* **myread:** 強化檔案讀取功能並對齊內建 read 規格 ([732c803](https://github.com/bluelovers/opencode-plugin-extra/commit/732c803dace328a8b67987d68dcc7c38e471a4b5))
+* **plugin:** 引入插件命名空間並支援工具定義覆蓋 ([54d984e](https://github.com/bluelovers/opencode-plugin-extra/commit/54d984e8285c852c9a714abf7078a0006b9e7c8a))
+* **tool:** 新增 mygrep 工具並重構插件註冊機制 ([f2cb3c8](https://github.com/bluelovers/opencode-plugin-extra/commit/f2cb3c81a3b79e97bfa4d5f2dafe7fd3c4a14215))
+* **tool:** 新增 myread 工具並重構權限驗證邏輯 ([078968e](https://github.com/bluelovers/opencode-plugin-extra/commit/078968e1799fdf84d7443b2a92b8cbece6df8316))
+* **tool:** 擴充 myglob 工具功能並強化類型安全性 ([85770c6](https://github.com/bluelovers/opencode-plugin-extra/commit/85770c635f61e6232c8c45f1fc3c231c1be24dff))
+* **types:** 新增 OpenCode 工具結果介面並強化工具定義型別 ([54b7c7c](https://github.com/bluelovers/opencode-plugin-extra/commit/54b7c7cee3c4ba45fe7f353645fa60380adda5a6))
+* **types:** 優化工具定義的型別推導與註解說明 ([dd3e9ac](https://github.com/bluelovers/opencode-plugin-extra/commit/dd3e9ace497bc8d68f374341cd1fcdc027337e53))
+
+
+### 📦　Code Refactoring
+
+* **config:** 使用列舉 (Enum) 管理工具名稱與內建工具對應關係 ([e038f5e](https://github.com/bluelovers/opencode-plugin-extra/commit/e038f5eb0087e720afa1d60887f72018ef6fbf93))
+* **core:** 重構插件進入點並整合工具註冊邏輯 ([5d79fec](https://github.com/bluelovers/opencode-plugin-extra/commit/5d79fec8ac75ae89960ca6a9d53351e0717a29d7))
+* **core:** 優化內建工具替換邏輯的執行流程 ([3fa67f2](https://github.com/bluelovers/opencode-plugin-extra/commit/3fa67f221b8f9b789298321ce34fec2b408bee12))
+* **core:** 重構權限驗證邏輯並統一工具定義介面 ([c9f7a37](https://github.com/bluelovers/opencode-plugin-extra/commit/c9f7a3790c091a857bfcc4fa7f2b622c4f789458))
+* **core:** 模組化權限類型定義與優化 myglob 輸入結構 ([3dd7974](https://github.com/bluelovers/opencode-plugin-extra/commit/3dd7974fcd01639ffff773d8aeb3080cb6a6c7b2))
+* **myglob:** 改進路徑解析邏輯並統一使用 upath2 ([efe6858](https://github.com/bluelovers/opencode-plugin-extra/commit/efe68589a4eb8f4f8aa1e49de8dbe2a50f25d8bf))
+* **myglob:** 抽離搜尋核心邏輯至獨立模組並新增單元測試 ([58a467e](https://github.com/bluelovers/opencode-plugin-extra/commit/58a467ee1a73d00bc40e3c2b48aa6fe812bf753a))
+* **myglob:** 重構專案結構並優化插件實作 ([649f20c](https://github.com/bluelovers/opencode-plugin-extra/commit/649f20c58ba50ea1942c64447d9a673938cb425f))
+* **mygrep:** 優化 fast-glob 匯入方式 ([4661e3c](https://github.com/bluelovers/opencode-plugin-extra/commit/4661e3cfb4abfca27ae7a96035400cffc2168e51))
+* **myread:** 簡化 INormalizeReadOptions 型別定義 ([0320946](https://github.com/bluelovers/opencode-plugin-extra/commit/03209461a163fcb201a9a6c2f68c1f54e751cb26))
+* **opencode:** 修正工具註冊邏輯與路徑引用 ([6871f11](https://github.com/bluelovers/opencode-plugin-extra/commit/6871f11f8fb1fcc80f77d11765bf9bd9291bcf17))
+* **opencode:** 封裝工具自動註冊邏輯 ([fd0e08b](https://github.com/bluelovers/opencode-plugin-extra/commit/fd0e08b56430cf1d80142492dcd5230cb1015997))
+* **opencode:** 強化工具定義的型別約束與 codemode 結構化支援 ([24fad77](https://github.com/bluelovers/opencode-plugin-extra/commit/24fad778b3831087783898ebb7f94ea65890c306))
+* **schema:** 優化 Schema 型別轉換邏輯與輸入約束 ([2a4d4b8](https://github.com/bluelovers/opencode-plugin-extra/commit/2a4d4b8c2394b8fcf1d8540acc8f8c05e87f185e))
+* **tool:** 優化 myglob schema 定義並移除冗餘介面 ([88c1641](https://github.com/bluelovers/opencode-plugin-extra/commit/88c1641d9331cb5e9d7be6c010d15bade268b1cb))
+* **tool:** 優化 myglob 內部邏輯並提取共用輔助函式 ([8da0231](https://github.com/bluelovers/opencode-plugin-extra/commit/8da0231138fd349040ce5f7684b1de5d92087d28))
+* **tool:** 重構 myglob 搜尋邏輯並優化參數標準化流程 ([830e792](https://github.com/bluelovers/opencode-plugin-extra/commit/830e792c73002bd7bf2570a354ab276aff2874ed))
+* **tool:** 優化非同步檔案操作與配置解析的型別安全性 ([82418a6](https://github.com/bluelovers/opencode-plugin-extra/commit/82418a67e9a5693c9fd26da32bcae4038caad97f))
+* **tools:** 強化工具中繼資料型別定義與結構化 ([8a9588c](https://github.com/bluelovers/opencode-plugin-extra/commit/8a9588cd967063a5bb6d3c4900a8e6ec0d57c15a))
+
+
+### 📚　Documentation
+
+* 更新開發規範與新增工具建立指南 ([1891fd9](https://github.com/bluelovers/opencode-plugin-extra/commit/1891fd983579b4812bcabfbea21dc8ec5bdc09c4))
+* **agents:** 移除關於執行方式參照與編譯錯誤處理的說明 ([32a966a](https://github.com/bluelovers/opencode-plugin-extra/commit/32a966a124b180655da268f2c298effb8f2917fc))
+
+
+### 💎　Styles
+
+* **core:** 優化程式碼格式與排版一致性 ([618d8ec](https://github.com/bluelovers/opencode-plugin-extra/commit/618d8ec07f9b6624a4400c85f757dc59bd19e7ee))
+
+
+### 🚨　Tests
+
+* **mygrep:** 新增 mygrep 搜尋功能測試與測試資料 ([6279cc7](https://github.com/bluelovers/opencode-plugin-extra/commit/6279cc736d2f539055f4d9434ca3f27f823bd22a))
+* **test:** 優化單元測試斷言方式並解決跨平台路徑問題 ([4694818](https://github.com/bluelovers/opencode-plugin-extra/commit/469481828e520417df8a19a8a6769c9bcbe24281))
+
+
+### 🛠　Build System
+
+* update build ([e34ed52](https://github.com/bluelovers/opencode-plugin-extra/commit/e34ed52e827de1b0de2ae4085495e4339e6f3529))
+* update build ([d3e453d](https://github.com/bluelovers/opencode-plugin-extra/commit/d3e453d79ff476de9004d0393c339021efbfc8ea))
+* **config:** 更新專案構建配置與模組導出規範 ([a3ddc8b](https://github.com/bluelovers/opencode-plugin-extra/commit/a3ddc8b4a94ece2c9bdfb9684ded6fa82ccccee3))
+* **deps:** 新增 upath2 依賴並優化測試環境配置 ([8283fb2](https://github.com/bluelovers/opencode-plugin-extra/commit/8283fb20901c58aaeada4a4650b377c5ae680b07))
+* **dist:** 更新編譯產物與依賴引用結構 ([9080f77](https://github.com/bluelovers/opencode-plugin-extra/commit/9080f77b35c77dabfccb5a52970b53510bb73cb6))
+* **test:** 更新測試指令以包含 tsc 檢查 ([0e3b269](https://github.com/bluelovers/opencode-plugin-extra/commit/0e3b269e50203a0621876cc2890565913d971b40))
+
+
+### ♻️　Chores
+
+* **scripts:** 修改 build 指令以整合 tsdx 構建流程 ([06d6932](https://github.com/bluelovers/opencode-plugin-extra/commit/06d6932cf5c01ac666647c86dfc470c049e8c18e))
+
+
+### 🔖　Miscellaneous
+
+* . ([715ee89](https://github.com/bluelovers/opencode-plugin-extra/commit/715ee894551e9fd9937eb38e1694932bd323658d))
+* . ([505948b](https://github.com/bluelovers/opencode-plugin-extra/commit/505948ba365d83f5c7173c56099687f995c78baf))
+* . ([8e6e196](https://github.com/bluelovers/opencode-plugin-extra/commit/8e6e196d77b511556b10e771b4bb883ac22250f8))
+* . ([618a6c0](https://github.com/bluelovers/opencode-plugin-extra/commit/618a6c05d9ca70db3b382c7bba91c9f0787ae1cf))
+* . ([8dec64f](https://github.com/bluelovers/opencode-plugin-extra/commit/8dec64fa45f14068470bc0fa912dd16c7eb38826))
+
+
+
 ## [1.0.3](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.2...opc-arise@1.0.3) (2026-12-12)
 
 

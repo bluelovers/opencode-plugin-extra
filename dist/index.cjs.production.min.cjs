@@ -12,16 +12,16 @@ let h = /*#__PURE__*/ function(e) {
   return e.Glob = "glob", e.Read = "read", e.Grep = "grep", e;
 }({});
 
-const f = "opc-arise";
+const p = "opc-arise";
 
-let p = /*#__PURE__*/ function(e) {
+let f = /*#__PURE__*/ function(e) {
   return e.MyGlob = "myglob", e.MyRead = "myread", e.MyGrep = "mygrep", e;
 }({});
 
 const m = {
-  [p.MyGlob]: h.Glob,
-  [p.MyRead]: h.Read,
-  [p.MyGrep]: h.Grep
+  [f.MyGlob]: h.Glob,
+  [f.MyRead]: h.Read,
+  [f.MyGrep]: h.Grep
 }, g = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), S = {
   allow: 0,
   ask: 1,
@@ -317,9 +317,9 @@ const E = "**/.git/**", R = "**/.*", k = {
         };
       })(t), d = (null == n ? void 0 : n.effect) === y.ASK ? y.ASK : (null == n ? void 0 : n.effect) === y.DENY ? y.DENY : u.feedback ? y.ASK : u.rules.length > 0 ? y.DENY : y.UNKNOWN, h = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
         sessionID: i.sessionID
-      })), f = [ ...null !== (a = h.agent) && void 0 !== a ? a : [], ...null !== (s = h.session) && void 0 !== s ? s : [] ], p = effectivePermission(h, o, r), m = p.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
+      })), p = [ ...null !== (a = h.agent) && void 0 !== a ? a : [], ...null !== (s = h.session) && void 0 !== s ? s : [] ], f = effectivePermission(h, o, r), m = f.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
       let g = u.rules.filter(e => ruleMatches(e, o, r));
-      return 0 === g.length && (g = f.filter(e => ruleMatches(e, o, r))), 0 === g.length && (g = m), 
+      return 0 === g.length && (g = p.filter(e => ruleMatches(e, o, r))), 0 === g.length && (g = m), 
       0 === g.length && (g = u.rules), new c.Tool.Error({
         message: formatRejectionMessage({
           trigger: d,
@@ -328,7 +328,7 @@ const E = "**/.git/**", R = "**/.*", k = {
           rules: g,
           reason: null !== (l = u.reason) && void 0 !== l ? l : u.message,
           feedback: u.feedback,
-          effective: p.effect
+          effective: f.effect
         }),
         error: t.error,
         metadata: {
@@ -336,8 +336,8 @@ const E = "**/.git/**", R = "**/.*", k = {
           resources: [ ...r ],
           trigger: d,
           rules: [ ...g ],
-          effective: p.effect,
-          verdicts: [ ...p.verdicts ]
+          effective: f.effect,
+          verdicts: [ ...f.verdicts ]
         }
       });
     })(n, t.get(l), r, i, o);
@@ -425,7 +425,7 @@ const formatGrepContent = (e, t, n) => {
   const r = [ `Read directory ${e}, entries ${t}-${n.length > 0 ? t + n.length - 1 : t - 1}`, ...n ];
   return void 0 !== o && r.push(`[Output truncated. Continue reading with offset: ${o}]`), 
   r.join("\n");
-}, P = [ "opencode.json", "opencode.jsonc" ], F = [ "permissions", "policies" ], L = /*#__PURE__*/ i.Schema.Struct({
+}, P = [ "opencode.json", "opencode.jsonc" ], M = [ "permissions", "policies" ], F = /*#__PURE__*/ i.Schema.Struct({
   key: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.String.annotate({
     description: "Single top-level configuration key to resolve."
   })),
@@ -441,7 +441,7 @@ const formatGrepContent = (e, t, n) => {
   agent: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.String.annotate({
     description: "Agent id whose permission rules are used. Defaults to the current session agent."
   }))
-}), M = /*#__PURE__*/ i.Schema.Struct({
+}), L = /*#__PURE__*/ i.Schema.Struct({
   sources: /*#__PURE__*/ i.Schema.Array(i.Schema.String),
   documents: i.Schema.Number,
   topLevel: /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
@@ -487,8 +487,11 @@ const formatGrepContent = (e, t, n) => {
 
 function registerToolAuto(e, t, n) {
   const o = n.options, r = t.name;
-  if (e.add(_disableCodemode(t)), r === p.MyGlob) {
-    const n = m[p.MyGlob];
+  switch (e.add(_disableCodemode(t)), r) {
+   case f.MyGlob:
+   case f.MyRead:
+   case f.MyGrep:
+    const n = m[r];
     (function shouldReplaceBuiltInTool(e, t) {
       return !0 === e || "object" == typeof e && !0 === e[t];
     })(o.replaceBuiltInTool, n) && e.add(function overrideOpenCodeToolDefinition(e, t) {
@@ -505,7 +508,7 @@ function registerToolAuto(e, t, n) {
 
 function registerPlugin(i) {
   return e.Plugin.define({
-    id: null != i ? i : f,
+    id: null != i ? i : p,
     async setup(e) {
       var i;
       if ((null !== (i = e.options) && void 0 !== i ? i : {}).disable) return async () => {};
@@ -513,7 +516,7 @@ function registerPlugin(i) {
         const i = new Map, a = createPermissionAuthorizer(e, i);
         return {
           definition: {
-            name: p.MyGlob,
+            name: f.MyGlob,
             description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
             options: {
               permission: h.Glob,
@@ -546,14 +549,14 @@ function registerPlugin(i) {
                 if (0 === e.length) throw new Error("Invalid pattern: expected a non-empty string or an array of glob strings.");
                 if (e.length > 1 && e.some(e => o.isAbsolute(e))) throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
               })(c.pattern);
-              const u = o.resolve(e.location.directory, l), f = await n.stat(u).catch(() => null);
-              if (!f) throw new Error(`Search path does not exist: ${l}`);
-              if (!f.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
+              const u = o.resolve(e.location.directory, l), p = await n.stat(u).catch(() => null);
+              if (!p) throw new Error(`Search path does not exist: ${l}`);
+              if (!p.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
               ((e, t, n, o, r, i) => {
                 const a = ignoreReasonOf(e, t, n, r, i);
                 if (a) throw new Error(`Search path is ignored: ${o} (${k[a]})`);
               })(e.location.directory, u, u, l, c.hidden, c.exclude);
-              const {searchable: p, ignored: m} = ((e, t, n, o, r, i) => {
+              const {searchable: f, ignored: m} = ((e, t, n, o, r, i) => {
                 const a = [], s = [];
                 for (const c of o) {
                   const o = patternIgnoreVerdict(e, t, n, c, r, i);
@@ -567,7 +570,7 @@ function registerPlugin(i) {
                   searchable: a,
                   ignored: s
                 };
-              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...p, l ], S = {
+              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...f, l ], S = {
                 root: l,
                 path: c.path,
                 hidden: c.hidden,
@@ -622,7 +625,7 @@ function registerPlugin(i) {
                 }
               }(u, {
                 ...c,
-                pattern: p
+                pattern: f
               }), c.limit);
               return ((e, t, n, o, i) => {
                 const a = (e => {
@@ -653,7 +656,7 @@ function registerPlugin(i) {
         };
       })(e), {definition: c, observations: l} = (e => {
         const t = new Map, i = createPermissionAuthorizer(e, t), a = {
-          name: p.MyRead,
+          name: f.MyRead,
           description: "Read the contents of a file or directory. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content.",
           options: {
             permission: h.Read,
@@ -677,20 +680,20 @@ function registerPlugin(i) {
               path: l,
               offset: c.offset,
               limit: c.limit
-            }, f = o.resolve(e.location.directory, l), p = await n.stat(f).catch(() => null);
-            if (!p) throw new Error(`File does not exist: ${l}`);
-            if (isOutsideLocation(f, e.location.directory) && await i({
+            }, p = o.resolve(e.location.directory, l), f = await n.stat(p).catch(() => null);
+            if (!f) throw new Error(`File does not exist: ${l}`);
+            if (isOutsideLocation(p, e.location.directory) && await i({
               context: a,
               action: d,
-              resources: [ f.split(o.sep).join("/") ],
+              resources: [ p.split(o.sep).join("/") ],
               metadata: u
             }), await i({
               context: a,
               action: h.Read,
               resources: [ l ],
               metadata: u
-            }), p.isDirectory()) {
-              const e = (m = await n.readdir(f, {
+            }), f.isDirectory()) {
+              const e = (m = await n.readdir(p, {
                 withFileTypes: !0
               }), [ ...m ].sort((e, t) => e.isDirectory() === t.isDirectory() ? e.name.localeCompare(t.name) : e.isDirectory() ? -1 : 1).map(e => e.isDirectory() ? `${e.name}${r.sep}` : e.name)), {start: t, selected: o, next: i} = ((e, t, n) => {
                 const o = Math.max(1, t), r = ((e, t, n) => e.slice(t - 1, t - 1 + n))(e, o, n);
@@ -747,7 +750,7 @@ function registerPlugin(i) {
             })((e => {
               const t = e.replace(/^\uFEFF/, "").split(/\r?\n/);
               return t.length > 0 && "" === t[t.length - 1] && t.pop(), t;
-            })(await n.readFile(f, "utf8")), c.offset, c.limit, l);
+            })(await n.readFile(p, "utf8")), c.offset, c.limit, l);
             return {
               output: y.map((e, t) => ({
                 line: g + t,
@@ -771,11 +774,11 @@ function registerPlugin(i) {
           definition: a,
           observations: t
         };
-      })(e), {definition: f, observations: m} = (e => {
+      })(e), {definition: p, observations: m} = (e => {
         const t = new Map, r = createPermissionAuthorizer(e, t);
         return {
           definition: {
-            name: p.MyGrep,
+            name: f.MyGrep,
             description: "Search file contents using regular expression or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with path, include or exclude.",
             options: {
               permission: h.Grep,
@@ -834,7 +837,7 @@ function registerPlugin(i) {
                 save: [ "*" ],
                 metadata: u
               });
-              const f = await (async (e, t) => {
+              const p = await (async (e, t) => {
                 const r = ((e, t, n) => {
                   try {
                     return new RegExp(t ? e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : e, n ? "" : "i");
@@ -882,7 +885,7 @@ function registerPlugin(i) {
                   truncated: t.truncated,
                   ignored: n
                 }
-              }))(e.location.directory, f, l);
+              }))(e.location.directory, p, l);
             }
           },
           observations: t
@@ -901,20 +904,20 @@ function registerPlugin(i) {
         t.namespace({
           name: "arise",
           description: "Arise namespace"
-        }), registerToolAuto(t, a, e), registerToolAuto(t, c, e), registerToolAuto(t, f, e), 
+        }), registerToolAuto(t, a, e), registerToolAuto(t, c, e), registerToolAuto(t, p, e), 
         t.add((e => ({
           name: "effective_value",
           description: "Report effective configuration values: top-level keys (last defined document wins), policy evaluation order (earliest loaded first), and the permission verdict for an action. Reads only the project and global opencode.json(c) documents.",
           options: {
             codemode: {
-              output: M
+              output: L
             }
           },
-          input: L,
-          output: M,
+          input: F,
+          output: L,
           execute: async (t, n) => {
             var o, i, a, s, c, l;
-            const d = t, h = null !== (o = d.keys) && void 0 !== o ? o : d.key ? [ d.key ] : F, f = null !== (i = process.env.OPENCODE_CONFIG_DIR) && void 0 !== i ? i : r.join(u.homedir(), ".config", "opencode"), p = e.location.directory, m = f === p ? [ p ] : [ f, p ], g = await (async e => {
+            const d = t, h = null !== (o = d.keys) && void 0 !== o ? o : d.key ? [ d.key ] : M, p = null !== (i = process.env.OPENCODE_CONFIG_DIR) && void 0 !== i ? i : r.join(u.homedir(), ".config", "opencode"), f = e.location.directory, m = p === f ? [ f ] : [ p, f ], g = await (async e => {
               const t = [], n = [], o = [];
               for (const r of e) {
                 let e;
@@ -1015,5 +1018,5 @@ function registerPlugin(i) {
 
 var G = /*#__PURE__*/ registerPlugin();
 
-exports.PLUGIN_ID = f, exports.default = G, exports.registerPlugin = registerPlugin;
+exports.PLUGIN_ID = p, exports.default = G, exports.registerPlugin = registerPlugin;
 //# sourceMappingURL=index.cjs.production.min.cjs.map
