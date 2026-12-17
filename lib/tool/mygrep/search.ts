@@ -6,7 +6,8 @@
 import path from "upath2"
 import { sep } from "node:path"
 import { readFile } from "node:fs/promises"
-import { globStream, Options as IFastGlobOptions } from "fast-glob"
+import fastGlob from "fast-glob"
+import type { Options as IFastGlobOptions } from "fast-glob"
 import { Schema } from "effect"
 import { MESSAGE_TEXT, toPosixRelative } from "../../output-format.js"
 import { normalizeStringList, resolveLimit } from "@/util/options"
@@ -107,7 +108,7 @@ async function* discoverGrepFiles(root: string, exclude: readonly string[]): Asy
 	}
 
 	/** fast-glob 的 globStream 型別未依模式收窄項目型別，字串模式實際吐出的是路徑字串 */
-	const stream = globStream("**/*", opts) as AsyncIterable<string>
+	const stream = fastGlob.globStream("**/*", opts) as AsyncIterable<string>
 
 	for await (const entry of stream) yield entry
 }
