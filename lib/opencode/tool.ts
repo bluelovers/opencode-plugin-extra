@@ -3,7 +3,7 @@ import { EnumMyToolName, MY_TOOL_TO_BUILTIN } from '@/types/plugin-const';
 import { ToolEditor } from '@opencode/plugin/promise/tool';
 import { _disableCodemode, overrideOpenCodeToolDefinition, shouldReplaceBuiltInTool } from './plugints';
 import { EnumOpenCodeToolName } from '@/types/opencode-const';
-import { IPluginExtraOptions } from '@/index';
+import { IPluginExtraOptions } from '@/core';
 
 export function registerToolAuto(editor: ToolEditor, definition: IOpenCodeToolDefinition, ctx: IOpenCodePluginContext)
 {
@@ -15,7 +15,9 @@ export function registerToolAuto(editor: ToolEditor, definition: IOpenCodeToolDe
 	switch (name)
 	{
 		case EnumMyToolName.MyGlob:
-			const builtinName = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob];
+		case EnumMyToolName.MyRead:
+		case EnumMyToolName.MyGrep:
+			const builtinName = MY_TOOL_TO_BUILTIN[name];
 
 			/**
 			 * 命中判定交由 `shouldReplaceBuiltInTool`；命中時以內建名稱註冊同一定義，
