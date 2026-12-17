@@ -29,8 +29,6 @@ export interface IPluginExtraOptions
 	replaceBuiltInTool?: IReplaceBuiltInToolOption;
 }
 
-export { PLUGIN_ID }
-
 export function registerPlugin(pluginID?: typeof PLUGIN_ID | (string & {}))
 {
 	return Plugin.define({
@@ -91,5 +89,3 @@ export function registerPlugin(pluginID?: typeof PLUGIN_ID | (string & {}))
 		},
 	})
 }
-
-export default registerPlugin()
