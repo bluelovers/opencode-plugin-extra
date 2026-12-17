@@ -23,6 +23,7 @@ const EXCERPT_CHARS = 2000;
 let EnumOpenCodeToolName = /*#__PURE__*/function (EnumOpenCodeToolName) {
   EnumOpenCodeToolName["Glob"] = "glob";
   EnumOpenCodeToolName["Read"] = "read";
+  EnumOpenCodeToolName["Grep"] = "grep";
   return EnumOpenCodeToolName;
 }({});
 
@@ -30,11 +31,13 @@ const PLUGIN_ID = "opc-arise";
 let EnumMyToolName = /*#__PURE__*/function (EnumMyToolName) {
   EnumMyToolName["MyGlob"] = "myglob";
   EnumMyToolName["MyRead"] = "myread";
+  EnumMyToolName["MyGrep"] = "mygrep";
   return EnumMyToolName;
 }({});
 const MY_TOOL_TO_BUILTIN = {
   [EnumMyToolName.MyGlob]: EnumOpenCodeToolName.Glob,
-  [EnumMyToolName.MyRead]: EnumOpenCodeToolName.Read
+  [EnumMyToolName.MyRead]: EnumOpenCodeToolName.Read,
+  [EnumMyToolName.MyGrep]: EnumOpenCodeToolName.Grep
 };
 const PLUGIN_NAMESPACE = "arise";
 
@@ -254,6 +257,8 @@ const MESSAGE_TEXT = {
   search: {
     separator: "---",
     noFiles: "No files found",
+    noMatches: "No matches found",
+    found: count => `Found ${count} matches`,
     total: count => `(total: ${count} files)`,
     truncated: count => `(Results are truncated: showing first ${count} results. Consider using a more specific path or pattern.)`
   }
@@ -329,6 +334,24 @@ const resolveLimit = value => {
 };
 const filterStringItems = value => value.filter(item => typeof item === "string");
 const resolveDeep = value => resolveIntegerOption(value, deep => deep >= 0);
+const parseJsonStringList = value => {
+  if (!value.startsWith("[") && !value.startsWith('"')) return undefined;
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) {
+      const items = filterStringItems(parsed);
+      return items.length > 0 && items.length === parsed.length ? items : undefined;
+    }
+    return typeof parsed === "string" ? [parsed] : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const normalizeStringList = value => {
+  var _parseJsonStringList;
+  if (typeof value === "string") return (_parseJsonStringList = parseJsonStringList(value)) !== null && _parseJsonStringList !== void 0 ? _parseJsonStringList : [value];
+  return Array.isArray(value) ? filterStringItems(value) : [];
+};
 
 const createGlobMatcher = resource => picomatch(resource, {
   dot: true,
@@ -411,24 +434,6 @@ const assertSearchablePatterns = patterns => {
     throw new Error("Invalid pattern: an absolute pattern must be a single string or an array with exactly one value.");
   }
 };
-const parseJsonPatternList = value => {
-  if (!value.startsWith("[") && !value.startsWith('"')) return undefined;
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) {
-      const items = filterStringItems(parsed);
-      return items.length > 0 && items.length === parsed.length ? items : undefined;
-    }
-    return typeof parsed === "string" ? [parsed] : undefined;
-  } catch {
-    return undefined;
-  }
-};
-const normalizePatterns = value => {
-  var _parseJsonPatternList;
-  if (typeof value === "string") return (_parseJsonPatternList = parseJsonPatternList(value)) !== null && _parseJsonPatternList !== void 0 ? _parseJsonPatternList : [value];
-  return Array.isArray(value) ? filterStringItems(value) : [];
-};
 const resolveFormat = value => value === EnumOutputFormat.LIST ? EnumOutputFormat.LIST : EnumOutputFormat.REPORT;
 const normalizeSearchOptions = input => {
   var _input$hidden, _input$follow, _input$showDirectorie, _input$noShowFiles;
@@ -440,8 +445,8 @@ const normalizeSearchOptions = input => {
   return {
     ...rest,
     path: requestedPath !== null && requestedPath !== void 0 ? requestedPath : ".",
-    pattern: normalizePatterns(input.pattern),
-    exclude: normalizePatterns(input.exclude),
+    pattern: normalizeStringList(input.pattern),
+    exclude: normalizeStringList(input.exclude),
     hidden: (_input$hidden = input.hidden) !== null && _input$hidden !== void 0 ? _input$hidden : false,
     follow: (_input$follow = input.follow) !== null && _input$follow !== void 0 ? _input$follow : false,
     showDirectories: (_input$showDirectorie = input.showDirectories) !== null && _input$showDirectorie !== void 0 ? _input$showDirectorie : false,
@@ -683,6 +688,230 @@ const createMyGlobTool = ctx => {
         pattern: searchable
       }), options.limit);
       return buildSearchResult(ctx.location.directory, root, collection, options.format, ignored);
+    }
+  });
+  return {
+    definition,
+    observations
+  };
+};
+
+const MyGrepInputSchema = /*#__PURE__*/effect.Schema.Struct({
+  pattern: /*#__PURE__*/effect.Schema.String.annotate({
+    description: "Regular expression or literal text matching"
+  }),
+  path: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
+    description: "File or directory path to search. Defaults to the current working directory."
+  }), /*#__PURE__*/effect.Schema.Array(effect.Schema.String).annotate({
+    description: "File or directory paths to search; each path is searched independently."
+  })])),
+  include: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.String.annotate({
+    description: "Glob pattern to filter files (e.g. \"*.ts\" or \"*.{ts,tsx}\")."
+  })),
+  exclude: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
+    description: "Glob pattern to exclude from the results"
+  }), /*#__PURE__*/effect.Schema.Array(effect.Schema.String).annotate({
+    description: "Glob patterns to exclude from the results; a path matching any pattern is excluded."
+  })])),
+  literal: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
+    description: "Treat pattern as exact text instead of a regular expression (default: false)."
+  })),
+  caseSensitive: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
+    description: "Case-sensitive matching (default: true)."
+  })),
+  limit: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Number.annotate({
+    description: `Maximum number of matching lines to return (default: ${DEFAULT_SEARCH_LIMIT})`
+  }))
+});
+const MyGrepOutputSchema = /*#__PURE__*/effect.Schema.Array(/*#__PURE__*/effect.Schema.Struct({
+  path: effect.Schema.String,
+  line: effect.Schema.Number,
+  text: effect.Schema.String
+}));
+
+const normalizeGrepOptions = input => {
+  var _input$literal, _input$caseSensitive;
+  const paths = normalizeStringList(input.path).filter(item => item !== "undefined" && item !== "null");
+  return {
+    ...input,
+    path: paths.length > 0 ? paths : ["."],
+    exclude: normalizeStringList(input.exclude),
+    literal: (_input$literal = input.literal) !== null && _input$literal !== void 0 ? _input$literal : false,
+    caseSensitive: (_input$caseSensitive = input.caseSensitive) !== null && _input$caseSensitive !== void 0 ? _input$caseSensitive : true,
+    limit: resolveLimit(input.limit)
+  };
+};
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const createGrepMatcher = (pattern, literal, caseSensitive) => {
+  try {
+    return new RegExp(literal ? escapeRegExp(pattern) : pattern, caseSensitive ? "" : "i");
+  } catch (error) {
+    throw new Error(`Invalid regular expression in pattern ${pattern}: ${String(error)}`);
+  }
+};
+async function* discoverGrepFiles(root, exclude) {
+  const opts = {
+    cwd: root,
+    absolute: true,
+    dot: false,
+    suppressErrors: true,
+    ignore: [IGNORE_PATTERN_VCS, IGNORE_PATTERN_HIDDEN, ...exclude],
+    unique: true,
+    onlyFiles: true
+  };
+  const stream = fastGlob.globStream("**/*", opts);
+  for await (const entry of stream) yield entry;
+}
+const collectGrepMatches = async (targets, options) => {
+  const lineMatcher = createGrepMatcher(options.pattern, options.literal, options.caseSensitive);
+  const include = options.include ? createGlobMatcher(options.include) : undefined;
+  const excludeMatchers = options.exclude.map(pattern => createGlobMatcher(pattern));
+  const relativeOf = (target, absolute) => target.isFile ? path$1.basename(absolute) : toPosixRelative(target.root, absolute);
+  const accepted = (target, absolute) => {
+    const relative = relativeOf(target, absolute);
+    const base = path$1.basename(absolute);
+    if (include && !include(relative) && !include(base)) return false;
+    return !excludeMatchers.some(matcher => matcher(relative) || matcher(base));
+  };
+  const matches = [];
+  let truncated = false;
+  const searchFile = async (target, absolute) => {
+    if (truncated || !accepted(target, absolute)) return;
+    const text = await promises.readFile(absolute, "utf8").catch(() => null);
+    if (text === null || text.includes("\0")) return;
+    const lines = text.split(/\r?\n/);
+    for (let index = 0; index < lines.length; index++) {
+      if (!lineMatcher.test(lines[index])) continue;
+      if (matches.length >= options.limit) {
+        truncated = true;
+        return;
+      }
+      matches.push({
+        path: absolute,
+        line: index + 1,
+        text: lines[index]
+      });
+    }
+  };
+  for (const target of targets) {
+    if (truncated) break;
+    if (target.isFile) {
+      await searchFile(target, target.root);
+      continue;
+    }
+    for await (const absolute of discoverGrepFiles(target.root, options.exclude)) {
+      await searchFile(target, absolute);
+      if (truncated) break;
+    }
+  }
+  return {
+    matches,
+    truncated
+  };
+};
+const formatGrepContent = (matches, truncated, ignored) => {
+  const lines = [];
+  if (matches.length === 0) {
+    lines.push(MESSAGE_TEXT.search.noMatches);
+  } else {
+    lines.push(MESSAGE_TEXT.search.found(matches.length));
+    let currentPath;
+    for (const match of matches) {
+      if (match.path !== currentPath) {
+        currentPath = match.path;
+        lines.push(match.path.split("/").join(path.sep), MESSAGE_TEXT.search.separator);
+      }
+      lines.push(`Line ${match.line}: ${match.text}`);
+    }
+  }
+  if (truncated) {
+    lines.push("", MESSAGE_TEXT.search.truncated(matches.length));
+  }
+  if (ignored.length > 0) {
+    lines.push(`[Ignored paths (invalid): ${ignored.map(verdict => `${verdict.pattern} (${IGNORE_REASON_DETAIL[verdict.reason]})`).join(", ")}]`);
+  }
+  return lines.join("\n");
+};
+const buildGrepResult = (location, collection, ignored) => {
+  return {
+    output: collection.matches.map(match => ({
+      path: toPosixRelative(location, match.path),
+      line: match.line,
+      text: match.text
+    })),
+    content: formatGrepContent(collection.matches, collection.truncated, ignored),
+    metadata: {
+      count: collection.matches.length,
+      truncated: collection.truncated,
+      ignored
+    }
+  };
+};
+
+const createMyGrepTool = ctx => {
+  const observations = new Map();
+  const authorize = createPermissionAuthorizer(ctx, observations);
+  const definition = typeOpenCodeToolDefinitionWithCodemode({
+    name: EnumMyToolName.MyGrep,
+    description: 'Search file contents using regular expression or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with path, include or exclude.',
+    options: {
+      permission: EnumOpenCodeToolName.Grep,
+      codemode: {
+        output: MyGrepOutputSchema
+      }
+    },
+    input: MyGrepInputSchema,
+    output: MyGrepOutputSchema,
+    execute: async (raw, context) => {
+      const options = normalizeGrepOptions(raw);
+      if (!options.pattern) throw new Error("Invalid pattern: expected a non-empty string.");
+      const targets = [];
+      const labels = [];
+      const ignored = [];
+      for (const label of options.path) {
+        const root = path$1.resolve(ctx.location.directory, label);
+        const stats = await promises.stat(root).catch(() => null);
+        if (!stats) throw new Error(`Search path does not exist: ${label}`);
+        const reason = ignoreReasonOf(ctx.location.directory, root, root, false, options.exclude);
+        if (reason) ignored.push({
+          pattern: label,
+          reason,
+          label
+        });else {
+          targets.push({
+            root,
+            isFile: !stats.isDirectory()
+          });
+          labels.push(label);
+        }
+      }
+      if (targets.length === 0 && ignored.length > 0) {
+        const first = ignored[0];
+        throw new Error(`Search path is ignored: ${first.label} (${IGNORE_REASON_DETAIL[first.reason]})`);
+      }
+      const metadata = {
+        path: options.path,
+        limit: options.limit
+      };
+      for (const target of targets) {
+        if (isOutsideLocation(target.root, ctx.location.directory)) {
+          await authorize({
+            context,
+            action: OPENCODE_EXTERNAL_DIRECTORY_ACTION,
+            resources: [target.root.split(path$1.sep).join("/")],
+            metadata
+          });
+        }
+      }
+      await authorize({
+        context,
+        action: EnumOpenCodeToolName.Grep,
+        resources: labels,
+        save: ["*"],
+        metadata
+      });
+      const collection = await collectGrepMatches(targets, options);
+      return buildGrepResult(ctx.location.directory, collection, ignored);
     }
   });
   return {
@@ -1083,57 +1312,85 @@ const createEffectiveValueTool = ctx => typeOpenCodeToolDefinition({
   }
 });
 
-var index = /*#__PURE__*/plugin.Plugin.define({
-  id: PLUGIN_ID,
-  async setup(ctx) {
-    var _ctx$options;
-    const pluginOptions = (_ctx$options = ctx.options) !== null && _ctx$options !== void 0 ? _ctx$options : {};
-    if (pluginOptions.disable) {
-      return async () => void 0;
-    }
-    const {
-      definition,
-      observations
-    } = createMyGlobTool(ctx);
-    const {
-      definition: readDefinition,
-      observations: readObservations
-    } = createMyReadTool(ctx);
-    const evaluate = await ctx.permission.hook('evaluate', event => {
-      if (!event.source || event.source.type !== 'tool') return;
-      const callID = String(event.source.id);
-      if (event.action === EnumOpenCodeToolName.Glob || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
-        observations.set(callID, {
-          effect: event.effect
-        });
-      }
-      if (event.action === EnumOpenCodeToolName.Read || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
-        readObservations.set(callID, {
-          effect: event.effect
-        });
-      }
-    });
-    const tool = await ctx.tool.transform(editor => {
-      editor.namespace({
-        name: PLUGIN_NAMESPACE,
-        description: 'Arise namespace'
-      });
-      editor.add(_disableCodemode(definition));
-      editor.add(_disableCodemode(readDefinition));
-      if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, EnumOpenCodeToolName.Glob)) {
+function registerToolAuto(editor, definition, ctx) {
+  const pluginOptions = ctx.options;
+  const name = definition.name;
+  editor.add(_disableCodemode(definition));
+  switch (name) {
+    case EnumMyToolName.MyGlob:
+      const builtinName = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob];
+      if (shouldReplaceBuiltInTool(pluginOptions.replaceBuiltInTool, builtinName)) {
         editor.add(overrideOpenCodeToolDefinition(definition, definition => {
-          definition.name = MY_TOOL_TO_BUILTIN[EnumMyToolName.MyGlob];
-          return _disableCodemode(definition);
+          return _disableCodemode({
+            ...definition,
+            name: builtinName
+          });
         }));
       }
-      editor.add(createEffectiveValueTool(ctx));
-    });
-    return async () => {
-      await tool.dispose();
-      await evaluate.dispose();
-    };
+      break;
   }
-});
+}
 
+function registerPlugin(pluginID) {
+  return plugin.Plugin.define({
+    id: pluginID !== null && pluginID !== void 0 ? pluginID : PLUGIN_ID,
+    async setup(ctx) {
+      var _ctx$options;
+      const pluginOptions = (_ctx$options = ctx.options) !== null && _ctx$options !== void 0 ? _ctx$options : {};
+      if (pluginOptions.disable) {
+        return async () => void 0;
+      }
+      const {
+        definition,
+        observations
+      } = createMyGlobTool(ctx);
+      const {
+        definition: readDefinition,
+        observations: readObservations
+      } = createMyReadTool(ctx);
+      const {
+        definition: grepDefinition,
+        observations: grepObservations
+      } = createMyGrepTool(ctx);
+      const evaluate = await ctx.permission.hook('evaluate', event => {
+        if (!event.source || event.source.type !== 'tool') return;
+        const callID = String(event.source.id);
+        if (event.action === EnumOpenCodeToolName.Glob || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
+          observations.set(callID, {
+            effect: event.effect
+          });
+        }
+        if (event.action === EnumOpenCodeToolName.Read || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
+          readObservations.set(callID, {
+            effect: event.effect
+          });
+        }
+        if (event.action === EnumOpenCodeToolName.Grep || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION) {
+          grepObservations.set(callID, {
+            effect: event.effect
+          });
+        }
+      });
+      const tool = await ctx.tool.transform(editor => {
+        editor.namespace({
+          name: PLUGIN_NAMESPACE,
+          description: 'Arise namespace'
+        });
+        registerToolAuto(editor, definition, ctx);
+        registerToolAuto(editor, readDefinition, ctx);
+        registerToolAuto(editor, grepDefinition, ctx);
+        editor.add(createEffectiveValueTool(ctx));
+      });
+      return async () => {
+        await tool.dispose();
+        await evaluate.dispose();
+      };
+    }
+  });
+}
+var index = /*#__PURE__*/registerPlugin();
+
+exports.PLUGIN_ID = PLUGIN_ID;
 exports.default = index;
+exports.registerPlugin = registerPlugin;
 //# sourceMappingURL=index.cjs.development.cjs.map
