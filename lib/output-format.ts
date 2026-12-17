@@ -54,6 +54,8 @@ export const MESSAGE_TEXT =
 			{
 				separator: "---",
 				noFiles: "No files found",
+				noMatches: "No matches found",
+				found: (count: number): string => `Found ${count} matches`,
 				total: (count: number): string => `(total: ${count} files)`,
 				truncated: (count: number): string =>
 					`(Results are truncated: showing first ${count} results. Consider using a more specific path or pattern.)`,

@@ -7,6 +7,7 @@
  */
 import { Plugin } from '@opencode/plugin'
 import { createMyGlobTool } from './tool/myglob.js'
+import { createMyGrepTool } from './tool/mygrep.js'
 import { createMyReadTool } from './tool/myread.js'
 import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, EnumOpenCodeToolName } from './types/opencode-const.js'
 import { PLUGIN_ID, PLUGIN_NAMESPACE, EnumMyToolName, MY_TOOL_TO_BUILTIN } from './types/plugin-const.js'
@@ -28,54 +29,67 @@ export interface IPluginExtraOptions
 	replaceBuiltInTool?: IReplaceBuiltInToolOption;
 }
 
-export default Plugin.define({
-	id: PLUGIN_ID,
-	async setup(ctx)
-	{
-		/** 插件設定 (Plugin Options)：`ctx.options` 為寬鬆 Record，轉型為已收斂的設定型別後讀取 */
-		const pluginOptions = (ctx.options ?? {}) as IPluginExtraOptions
+export { PLUGIN_ID }
 
-		if (pluginOptions.disable)
+export function registerPlugin(pluginID?: typeof PLUGIN_ID | (string & {}))
+{
+	return Plugin.define({
+		id: pluginID ?? PLUGIN_ID,
+		async setup(ctx)
 		{
-			return async () => void 0;
-		}
+			/** 插件設定 (Plugin Options)：`ctx.options` 為寬鬆 Record，轉型為已收斂的設定型別後讀取 */
+			const pluginOptions = (ctx.options ?? {}) as IPluginExtraOptions
 
-		/** 工具定義與其權限評估觀察 (Permission Observation) 同批建立，兩者共用同一份記錄 */
-		const { definition, observations } = createMyGlobTool(ctx)
-		const { definition: readDefinition, observations: readObservations } = createMyReadTool(ctx)
-
-		/** 觀察某次呼叫的權限評估效果，用來指出 ask 是由哪次評估觸發 */
-		const evaluate = await ctx.permission.hook('evaluate', (event) =>
-		{
-			if (!event.source || event.source.type !== 'tool') return
-			const callID = String(event.source.id)
-			if (event.action === EnumOpenCodeToolName.Glob || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+			if (pluginOptions.disable)
 			{
-				observations.set(callID, { effect: event.effect })
+				return async () => void 0;
 			}
-			if (event.action === EnumOpenCodeToolName.Read || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
-			{
-				readObservations.set(callID, { effect: event.effect })
-			}
-		})
 
-		const tool = await ctx.tool.transform((editor) =>
-		{
-			editor.namespace({
-				name: PLUGIN_NAMESPACE,
-				description: 'Arise namespace',
+			/** 工具定義與其權限評估觀察 (Permission Observation) 同批建立，兩者共用同一份記錄 */
+			const { definition, observations } = createMyGlobTool(ctx)
+			const { definition: readDefinition, observations: readObservations } = createMyReadTool(ctx)
+			const { definition: grepDefinition, observations: grepObservations } = createMyGrepTool(ctx)
+
+			/** 觀察某次呼叫的權限評估效果，用來指出 ask 是由哪次評估觸發 */
+			const evaluate = await ctx.permission.hook('evaluate', (event) =>
+			{
+				if (!event.source || event.source.type !== 'tool') return
+				const callID = String(event.source.id)
+				if (event.action === EnumOpenCodeToolName.Glob || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+				{
+					observations.set(callID, { effect: event.effect })
+				}
+				if (event.action === EnumOpenCodeToolName.Read || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+				{
+					readObservations.set(callID, { effect: event.effect })
+				}
+				if (event.action === EnumOpenCodeToolName.Grep || event.action === OPENCODE_EXTERNAL_DIRECTORY_ACTION)
+				{
+					grepObservations.set(callID, { effect: event.effect })
+				}
 			})
 
-			registerToolAuto(editor, definition, ctx);
-			registerToolAuto(editor, readDefinition, ctx);
+			const tool = await ctx.tool.transform((editor) =>
+			{
+				editor.namespace({
+					name: PLUGIN_NAMESPACE,
+					description: 'Arise namespace',
+				})
 
-			editor.add(createEffectiveValueTool(ctx))
-		})
+				registerToolAuto(editor, definition, ctx);
+				registerToolAuto(editor, readDefinition, ctx);
+				registerToolAuto(editor, grepDefinition, ctx);
 
-		return async () =>
-		{
-			await tool.dispose()
-			await evaluate.dispose()
-		}
-	},
-})
+				editor.add(createEffectiveValueTool(ctx))
+			})
+
+			return async () =>
+			{
+				await tool.dispose()
+				await evaluate.dispose()
+			}
+		},
+	})
+}
+
+export default registerPlugin()

@@ -22,6 +22,8 @@ export enum EnumOpenCodeToolName {
 	Glob = "glob",
 	/** 檔案讀取工具 (File Read Tool) */
 	Read = "read",
+	/** 內容搜尋工具 (Content Search Tool) */
+	Grep = "grep",
 }
 
 export type IOpenCodePermissionActionName = EnumOpenCodeToolName | typeof OPENCODE_EXTERNAL_DIRECTORY_ACTION

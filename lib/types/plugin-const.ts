@@ -11,6 +11,8 @@ export enum EnumMyToolName {
 	MyGlob = "myglob",
 	/** 檔案讀取工具 (File Read Tool)：與內建 `read` 同構 */
 	MyRead = "myread",
+	/** 內容搜尋工具 (Content Search Tool)：與內建 `grep` 同構 */
+	MyGrep = "mygrep",
 }
 /**
  * my 系列與內建工具對應表 (Tool Mapping)：
@@ -19,6 +21,7 @@ export enum EnumMyToolName {
 export const MY_TOOL_TO_BUILTIN = {
 	[EnumMyToolName.MyGlob]: EnumOpenCodeToolName.Glob,
 	[EnumMyToolName.MyRead]: EnumOpenCodeToolName.Read,
+	[EnumMyToolName.MyGrep]: EnumOpenCodeToolName.Grep,
 } as const satisfies Record<EnumMyToolName, EnumOpenCodeToolName>
 
 export const PLUGIN_NAMESPACE = "arise"
