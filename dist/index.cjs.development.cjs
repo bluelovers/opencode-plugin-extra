@@ -294,9 +294,9 @@ const MyGlobInputSchema = /*#__PURE__*/effect.Schema.Struct({
     description: "Glob patterns to match files against; a path matching any pattern is matched."
   })]),
   exclude: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
-    description: "Glob pattern to exclude from the results"
+    description: "Glob pattern to exclude from the results (e.g. \"**/*.d.ts\" skips declaration files at any depth; \"dist\" skips the top-level directory and its contents; \"**/dist/**\" skips directories named dist anywhere)."
   }), /*#__PURE__*/effect.Schema.Array(effect.Schema.String).annotate({
-    description: "Glob patterns to exclude from the results; a path matching any pattern is excluded."
+    description: "Glob patterns to exclude from the results; a path matching any pattern is excluded (e.g. [\"**/*.d.ts\", \"dist\"])."
   })])),
   path: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.String.annotate({
     description: "Directory to search. Defaults to the current working directory."
@@ -638,7 +638,7 @@ const createMyGlobTool = ctx => {
   const authorize = createPermissionAuthorizer(ctx, observations);
   const definition = typeOpenCodeToolDefinitionWithCodemode({
     name: EnumMyToolName.MyGlob,
-    description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
+    description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
     options: {
       permission: EnumOpenCodeToolName.Glob,
       codemode: {
@@ -709,9 +709,9 @@ const MyGrepInputSchema = /*#__PURE__*/effect.Schema.Struct({
     description: "Glob pattern to filter files (e.g. \"*.ts\" or \"*.{ts,tsx}\")."
   })),
   exclude: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
-    description: "Glob pattern to exclude from the results"
+    description: "Glob pattern to exclude from the results (e.g. \"*.d.ts\" skips declaration files at any depth; \"dist\" skips the top-level directory and its contents; \"**/dist/**\" skips directories named dist anywhere)."
   }), /*#__PURE__*/effect.Schema.Array(effect.Schema.String).annotate({
-    description: "Glob patterns to exclude from the results; a path matching any pattern is excluded."
+    description: "Glob patterns to exclude from the results; a path matching any pattern is excluded (e.g. [\"*.d.ts\", \"dist\"])."
   })])),
   literal: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Boolean.annotate({
     description: "Treat pattern as exact text instead of a regular expression (default: false)."
