@@ -29,9 +29,9 @@ export const MyGrepInputSchema = Schema.Struct({
 	/** 排除樣式 (Exclude Pattern)；字串或樣式陣列，命中任一項即不回傳 */
 	exclude: Schema.optional(
 		Schema.Union([
-			Schema.String.annotate({ description: "Glob pattern to exclude from the results" }),
+			Schema.String.annotate({ description: "Glob pattern to exclude from the results (e.g. \"*.d.ts\" skips declaration files at any depth; \"dist\" skips the top-level directory and its contents; \"**/dist/**\" skips directories named dist anywhere)." }),
 			Schema.Array(Schema.String).annotate({
-				description: "Glob patterns to exclude from the results; a path matching any pattern is excluded.",
+				description: "Glob patterns to exclude from the results; a path matching any pattern is excluded (e.g. [\"*.d.ts\", \"dist\"]).",
 			}),
 		]),
 	),

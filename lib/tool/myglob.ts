@@ -5,7 +5,7 @@
  * 因此 deny / ask 的命中判定與內建工具共用；拒絕發生時，
  * 錯誤訊息會指出觸發的規則 (Matched Rule)、判定結果 (Effect) 與生效值所屬的層 (Layer)。
  */
-import { Entry, globStream, Options as IFastGlobOptions } from "fast-glob"
+import fastGlob, { type Entry, type Options as IFastGlobOptions } from "fast-glob"
 import { stat } from "node:fs/promises"
 import path from "upath2"
 import { OPENCODE_EXTERNAL_DIRECTORY_ACTION, EnumOpenCodeToolName } from "../types/opencode-const.js"
@@ -61,7 +61,7 @@ import {
  *
  * 樣式本身無效時由 `fast-glob` 拋出，轉為與內建 glob 相同的可修正訊息。
  */
-async function* search(root: string, options: INormalizeSearchOptions): AsyncGenerator<Entry>
+export async function* search(root: string, options: INormalizeSearchOptions): AsyncGenerator<Entry>
 {
 	const { pattern, exclude, hidden, follow, deep } = options
 	try
@@ -100,7 +100,7 @@ async function* search(root: string, options: INormalizeSearchOptions): AsyncGen
 		 * fast-glob 的 globStream 型別未依 `objectMode` 收窄項目型別（仍標為 `string | Buffer`），
 		 * 物件模式 (Object Mode) 實際吐出的是帶 `path` 的 `Entry`，故以結構型別轉型後取路徑。
 		 */
-		const stream = globStream(pattern as string[], opts) as AsyncIterable<Entry>
+		const stream = fastGlob.globStream(pattern as string[], opts) as AsyncIterable<Entry>
 
 		for await (const entry of stream) yield entry
 	}
@@ -135,7 +135,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	const definition = typeOpenCodeToolDefinitionWithCodemode({
 		name: EnumMyToolName.MyGlob,
 		description:
-			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). ',
+			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
 		options: {
 			permission: EnumOpenCodeToolName.Glob,
 			codemode: {

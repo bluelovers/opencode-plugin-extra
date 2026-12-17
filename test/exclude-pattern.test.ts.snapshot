@@ -1,0 +1,134 @@
+exports[`myglob exclude on the project directory > test/**/*.ts exclude \"**/*.d.ts\" 1`] = `
+[
+  "test/__root.ts",
+  "test/exclude-pattern.test.ts",
+  "test/fixtures/exclude/src/app.ts",
+  "test/fixtures/mygrep/excluded.ts",
+  "test/fixtures/mygrep/sample.ts",
+  "test/myglob-search.test.ts",
+  "test/mygrep-search.test.ts",
+  "test/myread-paging.test.ts",
+  "test/output-format-rejection-message.test.ts",
+  "test/output-format-search-content.test.ts",
+  "test/temp.ts"
+]
+`;
+
+exports[`myglob exclude on the project directory > test/**/*.ts exclude \"*.d.ts\" 1`] = `
+[
+  "test/__root-core.d.ts",
+  "test/__root.ts",
+  "test/exclude-pattern.test.ts",
+  "test/fixtures/exclude/src/app.ts",
+  "test/fixtures/exclude/src/types.d.ts",
+  "test/fixtures/mygrep/excluded.ts",
+  "test/fixtures/mygrep/sample.ts",
+  "test/myglob-search.test.ts",
+  "test/mygrep-search.test.ts",
+  "test/myread-paging.test.ts",
+  "test/output-format-rejection-message.test.ts",
+  "test/output-format-search-content.test.ts",
+  "test/temp.ts"
+]
+`;
+
+exports[`myglob exclude on the project directory > test/**/*.ts without exclude 1`] = `
+[
+  "test/__root-core.d.ts",
+  "test/__root.ts",
+  "test/exclude-pattern.test.ts",
+  "test/fixtures/exclude/src/app.ts",
+  "test/fixtures/exclude/src/types.d.ts",
+  "test/fixtures/mygrep/excluded.ts",
+  "test/fixtures/mygrep/sample.ts",
+  "test/myglob-search.test.ts",
+  "test/mygrep-search.test.ts",
+  "test/myread-paging.test.ts",
+  "test/output-format-rejection-message.test.ts",
+  "test/output-format-search-content.test.ts",
+  "test/temp.ts"
+]
+`;
+
+exports[`myglob search exclude > exclude \"**/*.d.ts\" 1`] = `
+[
+  "dist/bundle.js",
+  "dist/nested/deep.js",
+  "src/app.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`myglob search exclude > exclude \"**/dist/**\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts"
+]
+`;
+
+exports[`myglob search exclude > exclude \"*.d.ts\" 1`] = `
+[
+  "dist/bundle.js",
+  "dist/nested/deep.js",
+  "src/app.ts",
+  "src/types.d.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`myglob search exclude > exclude \"dist/**\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`myglob search exclude > exclude \"dist\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`mygrep collectGrepMatches exclude > exclude \"**/*.d.ts\" 1`] = `
+[
+  "dist/bundle.js",
+  "dist/nested/deep.js",
+  "src/app.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`mygrep collectGrepMatches exclude > exclude \"**/dist/**\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts"
+]
+`;
+
+exports[`mygrep collectGrepMatches exclude > exclude \"*.d.ts\" 1`] = `
+[
+  "dist/bundle.js",
+  "dist/nested/deep.js",
+  "src/app.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`mygrep collectGrepMatches exclude > exclude \"dist/**\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts",
+  "vendor/dist/style.css"
+]
+`;
+
+exports[`mygrep collectGrepMatches exclude > exclude \"dist\" 1`] = `
+[
+  "src/app.ts",
+  "src/types.d.ts",
+  "vendor/dist/style.css"
+]
+`;
