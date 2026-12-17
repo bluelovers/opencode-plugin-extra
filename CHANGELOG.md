@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.5](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.4...opc-arise@1.0.5) (2026-12-17)
+
+
+
+### 🚀　Performance Improvements
+
+* **mygrep:** 優化搜尋效能與匹配邏輯 ([a1dba7a](https://github.com/bluelovers/opencode-plugin-extra/commit/a1dba7a5d4474733b589c18674465212855a07c0))
+
+
+### 📚　Documentation
+
+* **docs:** 新增排除模式行為說明文件 ([c700b24](https://github.com/bluelovers/opencode-plugin-extra/commit/c700b24ac5793cfb679939440bf031aa15a32d1e))
+
+
+### 🚨　Tests
+
+* **tool:** 優化 myglob 與 mygrep 的排除模式功能並新增測試 ([584f021](https://github.com/bluelovers/opencode-plugin-extra/commit/584f021b622e5683b275bdaaa3cce6d189602b96))
+
+
+### 🛠　Build System
+
+* **deps:** 更新 @opencode/schema 版本至 ^2.6.2 ([20622c9](https://github.com/bluelovers/opencode-plugin-extra/commit/20622c9f80c84ac2982934ae5af59e61342c57a9))
+
+
+### 🔖　Miscellaneous
+
+* . ([e498ea7](https://github.com/bluelovers/opencode-plugin-extra/commit/e498ea7f0f2c7ead1d793b65f441005064c99893))
+
+
+
 ## [1.0.4](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.3...opc-arise@1.0.4) (2026-12-17)
 
 
