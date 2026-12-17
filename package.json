@@ -89,7 +89,7 @@
   },
   "dependencies": {
     "@opencode/plugin": "latest",
-    "@opencode/schema": "^2.5.1",
+    "@opencode/schema": "^2.6.2",
     "effect": "=4.1.0",
     "fast-glob": "^3.3.3",
     "fs-stat": "^1.0.31",
