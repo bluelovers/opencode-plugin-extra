@@ -127,13 +127,25 @@ export const collectGrepMatches = async (
 	options: INormalizeGrepOptions,
 ): Promise<IGrepCollection> =>
 {
+	/**
+	 * 比對器 (Matcher) 於迴圈外一次建置：行比對與 glob 判決皆跨檔案重複使用，
+	 * 逐檔重建只會重複支付正規表示式的編譯成本
+	 */
 	const lineMatcher = createGrepMatcher(options.pattern, options.literal, options.caseSensitive)
 	const include = options.include ? createGlobMatcher(options.include) : undefined
 	const excludeMatchers = options.exclude.map((pattern) => createGlobMatcher(pattern))
 
+	/**
+	 * 判決錨點 (Match Anchor)：目錄目標取 root 相對路徑以表達層級約束，
+	 * 檔案目標的 root 即檔案自身、相對路徑無辨識力，故退回檔名
+	 */
 	const relativeOf = (target: IGrepSearchTarget, absolute: string): string =>
 		target.isFile ? path.basename(absolute) : toPosixRelative(target.root, absolute)
 
+	/**
+	 * 兩種判決的剔除方向相反：include 需兩錨點同時落空才剔除，
+	 * exclude 任一錨點命中即剔除
+	 */
 	const accepted = (target: IGrepSearchTarget, absolute: string): boolean =>
 	{
 		const relative = relativeOf(target, absolute)
@@ -142,27 +154,41 @@ export const collectGrepMatches = async (
 		return !excludeMatchers.some((matcher) => matcher(relative) || matcher(base))
 	}
 
+	/** 累積狀態跨目標共用：truncated 置真後，尚未處理的檔案與目標一律提前退出 */
 	const matches: IGrepMatch[] = []
 	let truncated = false
 
 	const searchFile = async (target: IGrepSearchTarget, absolute: string): Promise<void> =>
 	{
+		/** 已截斷即免讀檔；未通過 include / exclude 判決者不進入比對 */
 		if (truncated || !accepted(target, absolute)) return
+		/** 讀取失敗以 null 哨兵 (Sentinel) 表達，與含 NUL 的二進位偵測在此合流早退 */
 		const text = await readFile(absolute, "utf8").catch((): string | null => null)
 		if (text === null || text.includes("\0")) return
+		/** 以通用換行 (CRLF / LF) 切行，避免行尾殘留 `\r` 使比對落空 */
 		const lines = text.split(/\r?\n/)
 		for (let index = 0; index < lines.length; index++)
 		{
+			/** 未命中行先行跳過，使上限判斷只發生在真命中上 */
 			if (!lineMatcher.test(lines[index])) continue
+			/**
+			 * 先判上限再入列：多出的這筆命中證明上限之外仍有結果，
+			 * 才是標記截斷 (Truncated) 的時機
+			 */
 			if (matches.length >= options.limit)
 			{
 				truncated = true
 				return
 			}
+			/** 行號以 1 起算，與編輯器及 ripgrep 的呈現對齊 */
 			matches.push({ path: absolute, line: index + 1, text: lines[index] })
 		}
 	}
 
+	/**
+	 * 依序處理各目標：檔案目標直接比對，目錄目標先經檔案發現再逐檔比對；
+	 * 任一目標截斷後整輪提前結束
+	 */
 	for (const target of targets)
 	{
 		if (truncated) break
@@ -171,6 +197,7 @@ export const collectGrepMatches = async (
 			await searchFile(target, target.root)
 			continue
 		}
+		/** 逐檔推進並即時檢查截斷，達上限的當下即停，不再展開後續目錄 */
 		for await (const absolute of discoverGrepFiles(target.root, options.exclude))
 		{
 			await searchFile(target, absolute)
