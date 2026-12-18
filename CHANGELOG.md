@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.6](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.5...opc-arise@1.0.6) (2026-12-18)
+
+
+
+### 📚　Documentation
+
+* **myglob:** 更新工具描述以說明支援陣列模式 ([db25d84](https://github.com/bluelovers/opencode-plugin-extra/commit/db25d84ee7fa064811c065db9ef18080a95f5685))
+
+
+### 🛠　Build System
+
+* update build ([1600df3](https://github.com/bluelovers/opencode-plugin-extra/commit/1600df38c28b6f6f70d11b980e405a52cc66393d))
+
+
+### 🔖　Miscellaneous
+
+* . ([56b144e](https://github.com/bluelovers/opencode-plugin-extra/commit/56b144e05bd714169e66ff2165558d456723156a))
+
+
+
 ## [1.0.5](https://github.com/bluelovers/opencode-plugin-extra/compare/opc-arise@1.0.4...opc-arise@1.0.5) (2026-12-17)
 
 
