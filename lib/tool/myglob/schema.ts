@@ -14,7 +14,7 @@ export const MyGlobInputSchema = Schema.Struct({
 	pattern: Schema.Union([
 		Schema.String.annotate({ description: "Glob pattern to match files against" }),
 		Schema.Array(Schema.String).annotate({
-			description: "Glob patterns to match files against; a path matching any pattern is matched.",
+			description: "Glob patterns to match files against; a path matching any pattern is matched, so several patterns can be combined in one call instead of running twice (e.g. [\"**/*.{test,spec}.{ts,js,mts,mjs}\", \"**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}\"] finds test files by name and by location).",
 		}),
 	]),
 	/** 要排除的樣式 (Exclude Pattern)；字串或樣式陣列，命中任一項即不回傳 */

@@ -135,7 +135,7 @@ export const createMyGlobTool = (ctx: IOpenCodePluginContext): IMyToolDefinition
 	const definition = typeOpenCodeToolDefinitionWithCodemode({
 		name: EnumMyToolName.MyGlob,
 		description:
-			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
+			'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Pass an array to combine several patterns in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] matches test files by name and by location). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
 		options: {
 			permission: EnumOpenCodeToolName.Glob,
 			codemode: {
