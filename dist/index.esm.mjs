@@ -198,7 +198,7 @@ const toPosixRelative = (e, t) => s.relative(e, t).split(s.sep).join("/"), $ = {
   pattern: /*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
     description: "Glob pattern to match files against"
   }), /*#__PURE__*/ c.Array(c.String).annotate({
-    description: "Glob patterns to match files against; a path matching any pattern is matched."
+    description: 'Glob patterns to match files against; a path matching any pattern is matched, so several patterns can be combined in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] finds test files by name and by location).'
   }) ]),
   exclude: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Union([ /*#__PURE__*/ c.String.annotate({
     description: 'Glob pattern to exclude from the results (e.g. "**/*.d.ts" skips declaration files at any depth; "dist" skips the top-level directory and its contents; "**/dist/**" skips directories named dist anywhere).'
@@ -257,7 +257,7 @@ let R = /*#__PURE__*/ function(e) {
   return e.VCS = "vcs", e.HIDDEN = "hidden", e.EXCLUDE = "exclude", e;
 }({});
 
-const A = "**/.git/**", D = "**/.*", N = {
+const j = "**/.git/**", A = "**/.*", D = {
   [R.VCS]: "the .git directory is always excluded",
   [R.HIDDEN]: "the directory is hidden; pass hidden: true to search dot paths",
   [R.EXCLUDE]: "the directory matches an exclude pattern"
@@ -288,7 +288,7 @@ const A = "**/.git/**", D = "**/.*", N = {
     reason: c,
     label: labelOf(o)
   };
-}, resolveFormat = e => e === x.LIST ? x.LIST : x.REPORT, j = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
+}, resolveFormat = e => e === x.LIST ? x.LIST : x.REPORT, N = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
   path: c.String
 })), isOutsideLocation = (e, t) => {
   const n = i.relative(t, e);
@@ -388,7 +388,7 @@ const I = /*#__PURE__*/ c.Struct({
   limit: /*#__PURE__*/ c.optional(/*#__PURE__*/ c.Number.annotate({
     description: "Maximum number of matching lines to return (default: 100)"
   }))
-}), M = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
+}), P = /*#__PURE__*/ c.Array(/*#__PURE__*/ c.Struct({
   path: c.String,
   line: c.Number,
   text: c.String
@@ -400,7 +400,7 @@ async function* discoverGrepFiles(e, n) {
     absolute: !0,
     dot: !1,
     suppressErrors: !0,
-    ignore: [ A, D, ...n ],
+    ignore: [ j, A, ...n ],
     unique: !0,
     onlyFiles: !0
   }, r = t.globStream("**/*", o);
@@ -415,9 +415,9 @@ const formatGrepContent = (e, t, n) => {
     for (const n of e) n.path !== t && (t = n.path, o.push(n.path.split("/").join(a), $.search.separator)), 
     o.push(`Line ${n.line}: ${n.text}`);
   }
-  return t && o.push("", $.search.truncated(e.length)), n.length > 0 && o.push(`[Ignored paths (invalid): ${n.map(e => `${e.pattern} (${N[e.reason]})`).join(", ")}]`), 
+  return t && o.push("", $.search.truncated(e.length)), n.length > 0 && o.push(`[Ignored paths (invalid): ${n.map(e => `${e.pattern} (${D[e.reason]})`).join(", ")}]`), 
   o.join("\n");
-}, P = /*#__PURE__*/ c.Struct({
+}, M = /*#__PURE__*/ c.Struct({
   path: /*#__PURE__*/ c.String.annotate({
     description: "File or directory path to read."
   }),
@@ -531,11 +531,11 @@ function registerPlugin(a) {
         return {
           definition: {
             name: y.MyGlob,
-            description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
+            description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Pass an array to combine several patterns in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] matches test files by name and by location). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
             options: {
               permission: m.Glob,
               codemode: {
-                output: j
+                output: N
               }
             },
             input: E,
@@ -568,7 +568,7 @@ function registerPlugin(a) {
               if (!d.isDirectory()) throw new Error(`Search path is not a directory: ${l}`);
               ((e, t, n, o, r, i) => {
                 const s = ignoreReasonOf(e, t, n, r, i);
-                if (s) throw new Error(`Search path is ignored: ${o} (${N[s]})`);
+                if (s) throw new Error(`Search path is ignored: ${o} (${D[s]})`);
               })(e.location.directory, u, u, l, c.hidden, c.exclude);
               const {searchable: p, ignored: f} = ((e, t, n, o, r, i) => {
                 const s = [], a = [];
@@ -578,7 +578,7 @@ function registerPlugin(a) {
                 }
                 if (0 === s.length && a.length > 0) {
                   const e = a[0];
-                  throw new Error(`Search path is ignored: ${e.label} (${N[e.reason]})`);
+                  throw new Error(`Search path is ignored: ${e.label} (${D[e.reason]})`);
                 }
                 return {
                   searchable: s,
@@ -627,7 +627,7 @@ function registerPlugin(a) {
                     followSymbolicLinks: s,
                     suppressErrors: !0,
                     objectMode: !0,
-                    ignore: [ A, ...i ? [] : [ D ], ...r ],
+                    ignore: [ j, ...i ? [] : [ A ], ...r ],
                     unique: !0,
                     markDirectories: !0
                   };
@@ -651,7 +651,7 @@ function registerPlugin(a) {
                   paths: n.found,
                   truncated: n.truncated,
                   format: o
-                }), a = r.length > 0 ? `${i}\n[Ignored patterns (invalid): ${r.map(e => `${e.pattern} (${N[e.reason]})`).join(", ")}]` : i;
+                }), a = r.length > 0 ? `${i}\n[Ignored patterns (invalid): ${r.map(e => `${e.pattern} (${D[e.reason]})`).join(", ")}]` : i;
                 return {
                   output: n.found.map(t => ({
                     path: toPosixRelative(e, t)
@@ -678,7 +678,7 @@ function registerPlugin(a) {
               output: L
             }
           },
-          input: P,
+          input: M,
           output: L,
           execute: async (t, c) => {
             const l = t;
@@ -797,11 +797,11 @@ function registerPlugin(a) {
             options: {
               permission: m.Grep,
               codemode: {
-                output: M
+                output: P
               }
             },
             input: I,
-            output: M,
+            output: P,
             execute: async (t, s) => {
               const a = (e => {
                 var t, n;
@@ -832,7 +832,7 @@ function registerPlugin(a) {
               }
               if (0 === c.length && u.length > 0) {
                 const e = u[0];
-                throw new Error(`Search path is ignored: ${e.label} (${N[e.reason]})`);
+                throw new Error(`Search path is ignored: ${e.label} (${D[e.reason]})`);
               }
               const d = {
                 path: a.path,
@@ -976,7 +976,7 @@ function registerPlugin(a) {
                 key: e,
                 value: void 0 === t ? "undefined" : JSON.stringify(t)
               };
-            }), E = null !== (a = u.resources) && void 0 !== a ? a : [ "*" ], k = u.action ? effectivePermission(x, u.action, E) : void 0, R = null !== (c = null == k ? void 0 : k.effect) && void 0 !== c ? c : "none", A = (null !== (l = null == k ? void 0 : k.verdicts) && void 0 !== l ? l : []).map(e => {
+            }), E = null !== (a = u.resources) && void 0 !== a ? a : [ "*" ], k = u.action ? effectivePermission(x, u.action, E) : void 0, R = null !== (c = null == k ? void 0 : k.effect) && void 0 !== c ? c : "none", j = (null !== (l = null == k ? void 0 : k.verdicts) && void 0 !== l ? l : []).map(e => {
               var t;
               return {
                 resource: e.resource,
@@ -984,21 +984,21 @@ function registerPlugin(a) {
                 rule: e.rule ? JSON.stringify(e.rule) : "",
                 layer: null !== (t = e.layer) && void 0 !== t ? t : "default"
               };
-            }), D = [];
-            D.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && D.push("  (no opencode.json(c) found in the project or global config directory)");
-            for (const e of g.sources) D.push(`  - ${e}`);
-            D.push(""), D.push("top-level keys (last defined document wins):");
-            for (const e of $) D.push(`  ${e.key} = ${e.value}`);
-            if (D.push(""), D.push(`configured permission rules (load order, ${v.length}):`), 
-            0 === v.length && D.push("  (none)"), v.forEach((e, t) => D.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
-            D.push(""), D.push(`policy items in evaluation order (earliest loaded first, ${w.length}):`), 
-            D.push(0 === w.length ? "  (none)" : `  ${JSON.stringify(w)}`), k) {
-              D.push(""), D.push(`permission for action "${u.action}":`), D.push(`  resources: ${JSON.stringify(E)}`), 
-              D.push(`  effect: ${R}`);
-              for (const e of k.verdicts) D.push(`  ${formatPermissionVerdict(e)}`);
+            }), A = [];
+            A.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && A.push("  (no opencode.json(c) found in the project or global config directory)");
+            for (const e of g.sources) A.push(`  - ${e}`);
+            A.push(""), A.push("top-level keys (last defined document wins):");
+            for (const e of $) A.push(`  ${e.key} = ${e.value}`);
+            if (A.push(""), A.push(`configured permission rules (load order, ${v.length}):`), 
+            0 === v.length && A.push("  (none)"), v.forEach((e, t) => A.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
+            A.push(""), A.push(`policy items in evaluation order (earliest loaded first, ${w.length}):`), 
+            A.push(0 === w.length ? "  (none)" : `  ${JSON.stringify(w)}`), k) {
+              A.push(""), A.push(`permission for action "${u.action}":`), A.push(`  resources: ${JSON.stringify(E)}`), 
+              A.push(`  effect: ${R}`);
+              for (const e of k.verdicts) A.push(`  ${formatPermissionVerdict(e)}`);
             }
-            D.push(""), D.push("notes:");
-            for (const e of b) D.push(`  - ${e}`);
+            A.push(""), A.push("notes:");
+            for (const e of b) A.push(`  - ${e}`);
             return {
               output: {
                 sources: [ ...g.sources ],
@@ -1011,10 +1011,10 @@ function registerPlugin(a) {
                 })),
                 policyCount: w.length,
                 permissionEffect: R,
-                permission: A,
+                permission: j,
                 notes: b
               },
-              content: D.join("\n"),
+              content: A.join("\n"),
               metadata: {
                 documents: g.entries.length,
                 keys: d.length

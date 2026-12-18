@@ -291,7 +291,7 @@ const MyGlobInputSchema = /*#__PURE__*/effect.Schema.Struct({
   pattern: /*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
     description: "Glob pattern to match files against"
   }), /*#__PURE__*/effect.Schema.Array(effect.Schema.String).annotate({
-    description: "Glob patterns to match files against; a path matching any pattern is matched."
+    description: "Glob patterns to match files against; a path matching any pattern is matched, so several patterns can be combined in one call instead of running twice (e.g. [\"**/*.{test,spec}.{ts,js,mts,mjs}\", \"**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}\"] finds test files by name and by location)."
   })]),
   exclude: /*#__PURE__*/effect.Schema.optional(/*#__PURE__*/effect.Schema.Union([/*#__PURE__*/effect.Schema.String.annotate({
     description: "Glob pattern to exclude from the results (e.g. \"**/*.d.ts\" skips declaration files at any depth; \"dist\" skips the top-level directory and its contents; \"**/dist/**\" skips directories named dist anywhere)."
@@ -638,7 +638,7 @@ const createMyGlobTool = ctx => {
   const authorize = createPermissionAuthorizer(ctx, observations);
   const definition = typeOpenCodeToolDefinitionWithCodemode({
     name: EnumMyToolName.MyGlob,
-    description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
+    description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Pass an array to combine several patterns in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] matches test files by name and by location). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
     options: {
       permission: EnumOpenCodeToolName.Glob,
       codemode: {

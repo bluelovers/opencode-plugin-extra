@@ -22,7 +22,7 @@ const m = {
   [f.MyGlob]: h.Glob,
   [f.MyRead]: h.Read,
   [f.MyGrep]: h.Grep
-}, g = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), S = {
+}, g = /*#__PURE__*/ new Set([ "external_directory", "read", "edit" ]), y = {
   allow: 0,
   ask: 1,
   deny: 2
@@ -135,7 +135,7 @@ function effectivePermission(e, t, n, o) {
     };
   }(e, t, n, r));
   let a = "allow";
-  for (const e of i) S[e.effect] > S[a] && (a = e.effect);
+  for (const e of i) y[e.effect] > y[a] && (a = e.effect);
   return {
     effect: a,
     verdicts: i
@@ -147,7 +147,7 @@ function formatPermissionVerdict(e) {
   return `${e.resource} -> ${e.effect} (${null !== (t = e.layer) && void 0 !== t ? t : "default"})` + (e.rule ? ` ${JSON.stringify(e.rule)}` : "");
 }
 
-let y = /*#__PURE__*/ function(e) {
+let S = /*#__PURE__*/ function(e) {
   return e.ASK = "ask", e.DENY = "deny", e.UNKNOWN = "unknown", e;
 }({}), v = /*#__PURE__*/ function(e) {
   return e.REPORT = "report", e.LIST = "list", e;
@@ -156,9 +156,9 @@ let y = /*#__PURE__*/ function(e) {
 const toPosixRelative = (e, t) => r.relative(e, t).split(r.sep).join("/"), w = {
   rejection: {
     headline: {
-      [y.ASK]: "permission ask rejected.",
-      [y.DENY]: "denied by rule.",
-      [y.UNKNOWN]: "permission not allowed."
+      [S.ASK]: "permission ask rejected.",
+      [S.DENY]: "denied by rule.",
+      [S.UNKNOWN]: "permission not allowed."
     },
     action: "action",
     resources: "resources",
@@ -177,14 +177,14 @@ const toPosixRelative = (e, t) => r.relative(e, t).split(r.sep).join("/"), w = {
   }
 }, formatRejectionMessage = e => {
   const t = [ w.rejection.headline[e.trigger], `${w.rejection.action}: ${e.action}`, `${w.rejection.resources}: ${JSON.stringify(e.resources)}` ];
-  return e.trigger === y.DENY && (e.rules.length > 0 && t.push(`${w.rejection.rules}: ${JSON.stringify(e.rules)}`), 
+  return e.trigger === S.DENY && (e.rules.length > 0 && t.push(`${w.rejection.rules}: ${JSON.stringify(e.rules)}`), 
   e.reason && t.push(`${w.rejection.reason}: ${e.reason}`)), e.feedback && t.push(`${w.rejection.feedback}: ${e.feedback}`), 
-  e.trigger === y.UNKNOWN && t.push(`${w.rejection.effective}: ${e.effective}`), t.join("\n");
+  e.trigger === S.UNKNOWN && t.push(`${w.rejection.effective}: ${e.effective}`), t.join("\n");
 }, b = /*#__PURE__*/ i.Schema.Struct({
   pattern: /*#__PURE__*/ i.Schema.Union([ /*#__PURE__*/ i.Schema.String.annotate({
     description: "Glob pattern to match files against"
   }), /*#__PURE__*/ i.Schema.Array(i.Schema.String).annotate({
-    description: "Glob patterns to match files against; a path matching any pattern is matched."
+    description: 'Glob patterns to match files against; a path matching any pattern is matched, so several patterns can be combined in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] finds test files by name and by location).'
   }) ]),
   exclude: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Union([ /*#__PURE__*/ i.Schema.String.annotate({
     description: 'Glob pattern to exclude from the results (e.g. "**/*.d.ts" skips declaration files at any depth; "dist" skips the top-level directory and its contents; "**/dist/**" skips directories named dist anywhere).'
@@ -274,7 +274,7 @@ const E = "**/.git/**", k = "**/.*", R = {
     reason: l,
     label: labelOf(r)
   };
-}, resolveFormat = e => e === v.LIST ? v.LIST : v.REPORT, A = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
+}, resolveFormat = e => e === v.LIST ? v.LIST : v.REPORT, j = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
   path: i.Schema.String
 })), isOutsideLocation = (e, t) => {
   const n = o.relative(t, e);
@@ -315,7 +315,7 @@ const E = "**/.git/**", k = "**/.*", R = {
           message: e.message,
           feedback: "string" == typeof n.feedback ? n.feedback : void 0
         };
-      })(t), d = (null == n ? void 0 : n.effect) === y.ASK ? y.ASK : (null == n ? void 0 : n.effect) === y.DENY ? y.DENY : u.feedback ? y.ASK : u.rules.length > 0 ? y.DENY : y.UNKNOWN, h = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
+      })(t), d = (null == n ? void 0 : n.effect) === S.ASK ? S.ASK : (null == n ? void 0 : n.effect) === S.DENY ? S.DENY : u.feedback ? S.ASK : u.rules.length > 0 ? S.DENY : S.UNKNOWN, h = await readPermissionLayers(() => e.agent.list(), String(i.agent), () => e.session.get({
         sessionID: i.sessionID
       })), p = [ ...null !== (a = h.agent) && void 0 !== a ? a : [], ...null !== (s = h.session) && void 0 !== s ? s : [] ], f = effectivePermission(h, o, r), m = f.verdicts.flatMap(e => e.rule ? [ e.rule ] : []);
       let g = u.rules.filter(e => ruleMatches(e, o, r));
@@ -348,7 +348,7 @@ function _disableCodemode(e) {
   return e.options.codemode = !1, e;
 }
 
-const D = /*#__PURE__*/ i.Schema.Struct({
+const A = /*#__PURE__*/ i.Schema.Struct({
   pattern: /*#__PURE__*/ i.Schema.String.annotate({
     description: "Regular expression or literal text matching"
   }),
@@ -374,7 +374,7 @@ const D = /*#__PURE__*/ i.Schema.Struct({
   limit: /*#__PURE__*/ i.Schema.optional(/*#__PURE__*/ i.Schema.Number.annotate({
     description: "Maximum number of matching lines to return (default: 100)"
   }))
-}), N = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
+}), D = /*#__PURE__*/ i.Schema.Array(/*#__PURE__*/ i.Schema.Struct({
   path: i.Schema.String,
   line: i.Schema.Number,
   text: i.Schema.String
@@ -403,7 +403,7 @@ const formatGrepContent = (e, t, n) => {
   }
   return t && o.push("", w.search.truncated(e.length)), n.length > 0 && o.push(`[Ignored paths (invalid): ${n.map(e => `${e.pattern} (${R[e.reason]})`).join(", ")}]`), 
   o.join("\n");
-}, j = /*#__PURE__*/ i.Schema.Struct({
+}, N = /*#__PURE__*/ i.Schema.Struct({
   path: /*#__PURE__*/ i.Schema.String.annotate({
     description: "File or directory path to read."
   }),
@@ -517,11 +517,11 @@ function registerPlugin(i) {
         return {
           definition: {
             name: f.MyGlob,
-            description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
+            description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx"). Pass an array to combine several patterns in one call instead of running twice (e.g. ["**/*.{test,spec}.{ts,js,mts,mjs}", "**/{__tests__,test,tests}/**/*.{ts,js,mts,mjs}"] matches test files by name and by location). Narrow results with exclude (e.g. "**/*.d.ts", "dist"). ',
             options: {
               permission: h.Glob,
               codemode: {
-                output: A
+                output: j
               }
             },
             input: b,
@@ -570,7 +570,7 @@ function registerPlugin(i) {
                   searchable: a,
                   ignored: s
                 };
-              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...f, l ], S = {
+              })(e.location.directory, u, l, c.pattern, c.hidden, c.exclude), g = [ ...f, l ], y = {
                 root: l,
                 path: c.path,
                 hidden: c.hidden,
@@ -581,15 +581,15 @@ function registerPlugin(i) {
                 context: s,
                 action: d,
                 resources: [ u.split(o.sep).join("/") ],
-                metadata: S
+                metadata: y
               }), await a({
                 context: s,
                 action: h.Glob,
                 resources: g,
                 save: [ "*" ],
-                metadata: S
+                metadata: y
               });
-              const y = await (async (e, t) => {
+              const S = await (async (e, t) => {
                 const n = [];
                 let o = !1;
                 for await (const r of e) {
@@ -649,7 +649,7 @@ function registerPlugin(i) {
                     ignored: i
                   }
                 };
-              })(e.location.directory, u, y, c.format, m);
+              })(e.location.directory, u, S, c.format, m);
             }
           },
           observations: i
@@ -664,7 +664,7 @@ function registerPlugin(i) {
               output: I
             }
           },
-          input: j,
+          input: N,
           output: I,
           execute: async (t, a) => {
             const s = t;
@@ -719,7 +719,7 @@ function registerPlugin(i) {
               };
             }
             var m;
-            const {start: g, pastEndLines: S, selected: y, next: v, oversized: w} = ((e, t, n, o) => {
+            const {start: g, pastEndLines: y, selected: S, next: v, oversized: w} = ((e, t, n, o) => {
               const r = e.length, i = t > r, a = t < 0 || i ? Math.max(1, r + 1 - Math.min(n, 100)) : t, s = [];
               let c, l = 0, u = !1;
               for (let t = a - 1; t < r; t++) {
@@ -752,16 +752,16 @@ function registerPlugin(i) {
               return t.length > 0 && "" === t[t.length - 1] && t.pop(), t;
             })(await n.readFile(p, "utf8")), c.offset, c.limit, l);
             return {
-              output: y.map((e, t) => ({
+              output: S.map((e, t) => ({
                 line: g + t,
                 content: e
               })),
-              content: formatFileContent(l, g, y, {
-                pastEndLines: S,
+              content: formatFileContent(l, g, S, {
+                pastEndLines: y,
                 next: v
               }),
               metadata: {
-                count: y.length,
+                count: S.length,
                 offset: g,
                 next: v,
                 truncated: void 0 !== v || w,
@@ -783,11 +783,11 @@ function registerPlugin(i) {
             options: {
               permission: h.Grep,
               codemode: {
-                output: N
+                output: D
               }
             },
-            input: D,
-            output: N,
+            input: A,
+            output: D,
             execute: async (t, i) => {
               const a = (e => {
                 var t, n;
@@ -900,7 +900,7 @@ function registerPlugin(i) {
         }), e.action !== h.Grep && e.action !== d || m.set(t, {
           effect: e.effect
         });
-      }), S = await e.tool.transform(t => {
+      }), y = await e.tool.transform(t => {
         t.namespace({
           name: "arise",
           description: "Arise namespace"
@@ -934,11 +934,11 @@ function registerPlugin(i) {
                 sources: n,
                 notes: o
               };
-            })(m), S = function effectiveTopLevelKeys(e, t) {
+            })(m), y = function effectiveTopLevelKeys(e, t) {
               const n = {};
               for (const o of t) n[o] = effectiveTopLevelKey(e, o);
               return n;
-            }(g.entries, h), y = function configPermissionRules(e) {
+            }(g.entries, h), S = function configPermissionRules(e) {
               const t = [];
               for (const n of e) "document" === n.type && t.push(...normalizePermissionRules(n.info.permissions));
               return t;
@@ -951,18 +951,18 @@ function registerPlugin(i) {
               sessionID: n.sessionID
             })), x = void 0 !== b.agent ? b : {
               ...b,
-              config: y
+              config: S
             };
             void 0 !== b.agent && w.push("configured permissions are already merged into the agent rules"), 
             w.push('saved "Allow always" rules are not readable from the plugin API; they only settle ask'), 
             w.push("managed, integration, wellknown and overlay sources are not discovered; only project and global opencode.json(c) are read");
             const $ = h.map(e => {
-              const t = S[e];
+              const t = y[e];
               return {
                 key: e,
                 value: void 0 === t ? "undefined" : JSON.stringify(t)
               };
-            }), E = null !== (s = d.resources) && void 0 !== s ? s : [ "*" ], k = d.action ? effectivePermission(x, d.action, E) : void 0, R = null !== (c = null == k ? void 0 : k.effect) && void 0 !== c ? c : "none", A = (null !== (l = null == k ? void 0 : k.verdicts) && void 0 !== l ? l : []).map(e => {
+            }), E = null !== (s = d.resources) && void 0 !== s ? s : [ "*" ], k = d.action ? effectivePermission(x, d.action, E) : void 0, R = null !== (c = null == k ? void 0 : k.effect) && void 0 !== c ? c : "none", j = (null !== (l = null == k ? void 0 : k.verdicts) && void 0 !== l ? l : []).map(e => {
               var t;
               return {
                 resource: e.resource,
@@ -970,37 +970,37 @@ function registerPlugin(i) {
                 rule: e.rule ? JSON.stringify(e.rule) : "",
                 layer: null !== (t = e.layer) && void 0 !== t ? t : "default"
               };
-            }), D = [];
-            D.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && D.push("  (no opencode.json(c) found in the project or global config directory)");
-            for (const e of g.sources) D.push(`  - ${e}`);
-            D.push(""), D.push("top-level keys (last defined document wins):");
-            for (const e of $) D.push(`  ${e.key} = ${e.value}`);
-            if (D.push(""), D.push(`configured permission rules (load order, ${y.length}):`), 
-            0 === y.length && D.push("  (none)"), y.forEach((e, t) => D.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
-            D.push(""), D.push(`policy items in evaluation order (earliest loaded first, ${v.length}):`), 
-            D.push(0 === v.length ? "  (none)" : `  ${JSON.stringify(v)}`), k) {
-              D.push(""), D.push(`permission for action "${d.action}":`), D.push(`  resources: ${JSON.stringify(E)}`), 
-              D.push(`  effect: ${R}`);
-              for (const e of k.verdicts) D.push(`  ${formatPermissionVerdict(e)}`);
+            }), A = [];
+            A.push(`Effective configuration from ${g.entries.length} document(s).`), 0 === g.sources.length && A.push("  (no opencode.json(c) found in the project or global config directory)");
+            for (const e of g.sources) A.push(`  - ${e}`);
+            A.push(""), A.push("top-level keys (last defined document wins):");
+            for (const e of $) A.push(`  ${e.key} = ${e.value}`);
+            if (A.push(""), A.push(`configured permission rules (load order, ${S.length}):`), 
+            0 === S.length && A.push("  (none)"), S.forEach((e, t) => A.push(`  ${t + 1}. ${JSON.stringify(e)}`)), 
+            A.push(""), A.push(`policy items in evaluation order (earliest loaded first, ${v.length}):`), 
+            A.push(0 === v.length ? "  (none)" : `  ${JSON.stringify(v)}`), k) {
+              A.push(""), A.push(`permission for action "${d.action}":`), A.push(`  resources: ${JSON.stringify(E)}`), 
+              A.push(`  effect: ${R}`);
+              for (const e of k.verdicts) A.push(`  ${formatPermissionVerdict(e)}`);
             }
-            D.push(""), D.push("notes:");
-            for (const e of w) D.push(`  - ${e}`);
+            A.push(""), A.push("notes:");
+            for (const e of w) A.push(`  - ${e}`);
             return {
               output: {
                 sources: [ ...g.sources ],
                 documents: g.entries.length,
                 topLevel: $,
-                configuredRules: y.map(e => ({
+                configuredRules: S.map(e => ({
                   action: e.action,
                   resource: e.resource,
                   effect: e.effect
                 })),
                 policyCount: v.length,
                 permissionEffect: R,
-                permission: A,
+                permission: j,
                 notes: w
               },
-              content: D.join("\n"),
+              content: A.join("\n"),
               metadata: {
                 documents: g.entries.length,
                 keys: h.length
@@ -1010,7 +1010,7 @@ function registerPlugin(i) {
         }))(e));
       });
       return async () => {
-        await S.dispose(), await g.dispose();
+        await y.dispose(), await g.dispose();
       };
     }
   });
